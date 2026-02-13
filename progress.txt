@@ -39,6 +39,11 @@
 - StatAllocator uses largest-remainder method for integer point distribution; loads ratios from config/settings.json `stat_ratios`
 - Grinder.tick_once() for GUI-driven loops; Grinder.start() for headless blocking loop
 - Aggro check uses `find_all_enemies()` which counts all visible enemy health bars; threshold is 4 nearby enemies
+- Boss data lives in `config/bosses.json` (24 entries); loaded by `BossFarmer` from `src/combat/boss_farmer.py`
+- BossFarmer.check_for_boss() is throttled (30s interval); use detect_boss_spawn() for immediate check
+- Boss detection: template matching first (boss_spawn, boss_notification, boss_icon), then OCR on notification region (600, 30, 720x60 @1920x1080)
+- Boss identification matches boss names from OCR text against config entries
+- Boss worth-farming evaluation: must be within level range, same sea, same island always worth it, different island needs 2x quest XP
 
 ---
 
@@ -261,4 +266,20 @@
   - Largest-remainder method for distributing integer points avoids rounding drift (e.g., 10 points at 40/30/30 = 4/3/3, not 3/3/3)
   - Verification re-reads stats via update_stats() (which opens/closes the menu again) to confirm points were actually spent
   - The _StatAllocateHandler always transitions to IDLE after allocation, allowing the grinder to pick the next quest
+---
+
+## 2026-02-13 - US-019
+- What was implemented: Boss farming — BossFarmer class that detects boss spawns, evaluates worthiness, and farms bosses for bonus XP
+- Files changed:
+  - Created `config/bosses.json` — 24 boss entries with level ranges, XP rewards, spawn times, quest IDs, and locations across all three seas
+  - Created `src/combat/boss_farmer.py` — BossFarmer class with detect_boss_spawn(), check_for_boss(), is_worth_farming(), get_best_boss(), farm_boss(), and boss combat logic with dodge behavior
+  - Modified `prd.json` — Set US-019 passes to true
+- **Learnings for future iterations:**
+  - Boss entries in bosses.json have `level_max` field in addition to `level_required` — used to skip bosses that are too far below current level
+  - Boss spawn detection uses dual approach: template matching (boss_spawn, boss_notification, boss_icon templates) then OCR on center-top notification region
+  - `_find_boss_enemy()` picks the enemy with the widest health bar — boss health bars are typically wider than regular mob bars
+  - Boss combat reuses CombatSystem for all attack/death/heal logic; only adds dodge behavior (`_dodge_boss_attack()` every ~8s)
+  - `check_for_boss()` is throttled to 30s intervals to avoid excessive OCR during normal grinding
+  - BossFarmer follows the same `_load_config()` and `_scale_region()` patterns used by CombatSystem and PlayerState
+  - `_find_boss_enemy` uses `# type: ignore[return]` because it returns an EnemyTarget from CombatSystem which is not imported at the type level (to avoid circular concerns) — the return type is effectively `Optional[EnemyTarget]`
 ---
