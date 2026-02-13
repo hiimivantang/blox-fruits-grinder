@@ -1,0 +1,57 @@
+# Ralph Progress Log
+Started: Thu Feb 12 20:21:10 +08 2026
+---
+
+## Codebase Patterns
+- All UI coordinates defined at 1920x1080 base resolution and scaled dynamically to actual monitor
+- Test scripts in `scripts/` must add `sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))` for imports
+- Use `venv/bin/python` to run scripts (dependencies installed in venv)
+- Classes accept optional shared dependencies (ScreenCapture, InputController, etc.) in constructor; create defaults if None
+- Template files in `assets/templates/` as PNG; TemplateMatcher auto-searches extensions
+- Google-style docstrings, full PEP 484 type hints on all public methods
+- State machine uses StateHandler ABC with enter()/update()/exit() lifecycle
+- Enemy detection uses HSV red health bar filtering (hue 0-10 and 170-180) with contour analysis; scan area excludes HUD
+
+---
+
+## 2026-02-13 - US-011
+- What was implemented
+  - Created `src/navigation/navigator.py` with Navigator class
+  - `move_to_direction(direction, duration)` — WASD movement with key hold
+  - `open_map()` / `close_map()` — opens/closes in-game map, detects map UI via template
+  - `teleport_to_island(island_name)` — finds island on map via template matching, clicks and confirms teleport
+  - `wait_for_load(timeout)` — two-phase loading screen detection (appear then disappear)
+  - `fly()` / `stop_flying()` — double-tap space to toggle flight mode, tracks state
+  - Created `scripts/test_navigator.py` test script
+- Files changed
+  - `src/navigation/navigator.py` (new)
+  - `scripts/test_navigator.py` (new)
+- **Learnings for future iterations:**
+  - Template naming convention for islands: `island_<name_with_underscores>` (e.g., `island_pirate_starter_island`)
+  - Map key is "M", fly is double-tap space — these constants are at module level for easy updating
+  - Loading screen detection uses a two-phase approach: wait for it to appear, then wait for it to disappear
+  - The Navigator tracks flying state internally but cannot verify it via screen — future improvement could use template matching
+---
+
+## 2026-02-13 - US-015
+- What was implemented
+  - Created `src/combat/combat_system.py` with CombatSystem class and EnemyTarget dataclass
+  - `find_enemy(screenshot)` — detects enemies via red health bar detection using HSV color filtering + contour analysis; returns closest enemy to screen center
+  - `target_enemy(enemy)` — clicks on enemy body below health bar to target it
+  - `basic_attack()` — executes click-based combo attacks at screen center with timing
+  - `is_enemy_dead(enemy)` — checks if enemy's health bar is gone from last known position
+  - `combat_loop(required_kills, progress_callback, stop_check)` — continuous find-target-attack loop with kill tracking, search rotation when no enemies found, and external stop support
+  - `_search_for_enemies()` — rotates camera + walks forward when no enemies are visible
+  - Created `scripts/test_combat_system.py` test script
+- Files changed
+  - `src/combat/combat_system.py` (new)
+  - `scripts/test_combat_system.py` (new)
+  - `prd.json` (US-015 passes: true)
+- **Learnings for future iterations:**
+  - Enemy detection uses red health bar HSV color filtering (two ranges: 0-10 and 170-180 hue) — health bars are thin red rectangles above mobs
+  - Combat scan region excludes HUD borders (200px from edges) to avoid false positives from UI elements
+  - Health bar shape filter: width/height ratio >= 3.0, min width 30px, max height 15px at 1920x1080
+  - Click-based targeting: click below the health bar (30px offset) to hit the enemy body
+  - `is_enemy_dead` checks a small ROI around the last known health bar position for remaining red pixels
+  - `combat_loop` supports `stop_check` callable for external abort and `progress_callback` for kill tracking
+---
