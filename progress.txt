@@ -6,6 +6,11 @@
 - All source packages under `src/` with sub-packages: core, vision, automation, combat, navigation, quests, gui
 - TemplateMatcher.find() returns center coordinates (for easy click targeting); templates go in `assets/templates/` as PNG
 - Vision modules accept/return BGR numpy arrays (OpenCV convention); ScreenCapture handles BGRA→BGR conversion
+- OCRReader lazy-loads EasyOCR on first use (slow import); use `_preprocess()` for consistent image preparation
+- For mypy with lazy-loaded third-party objects, type as `Any` rather than `object` to avoid attr-defined errors
+- PlayerState uses dual detection: OCR for text values, HSV color + column scanning for bar fill percentages
+- UI region coordinates are defined at 1920x1080 base resolution and auto-scaled to actual monitor size
+- Health bar fill: green in HSV range [35-85, 80-255, 80-255]; XP bar: blue/cyan [90-130, 80-255, 80-255]
 
 ---
 
@@ -60,4 +65,31 @@
   - Templates should be authored at 1920x1080; the matcher auto-scales for other resolutions using cv2.INTER_AREA
   - Template caching in a dict avoids redundant disk reads for frequently checked templates
   - MatchResult returns center coordinates (not top-left) which is more useful for click targeting
+---
+
+## 2026-02-13 - US-005
+- What was implemented: OCR text reading module using EasyOCR
+- Files changed:
+  - Created `src/vision/ocr_reader.py` — OCRReader class with read_text(), read_number(), read_text_from_image(), read_number_from_image()
+  - Created `scripts/test_ocr_reader.py` — test script with synthetic image tests, number parsing tests, and live screen reading
+- **Learnings for future iterations:**
+  - EasyOCR reader must be typed as `Any` (not `object`) for mypy to allow calling `.readtext()` without errors
+  - EasyOCR is lazy-loaded on first use since importing easyocr + torch is slow (~2-5s)
+  - CLAHE + adaptive threshold preprocessing significantly helps OCR on game text over complex backgrounds
+  - `_parse_number()` handles common OCR artifacts: 'O'→'0', 'l'→'1', commas, spaces in numbers
+  - EasyOCR `readtext(detail=1)` returns list of (bbox, text, confidence) tuples
+---
+
+## 2026-02-13 - US-006
+- What was implemented: Player state detection for level, HP, and XP
+- Files changed:
+  - Created `src/core/player_state.py` — PlayerState class with update(), level/hp/max_hp/xp_percent properties
+  - Created `scripts/test_player_state.py` — test script with HP parsing tests, bar fill measurement tests, and optional live screen test
+- **Learnings for future iterations:**
+  - Dual detection approach works well: OCR for text (level, HP numbers), HSV pixel analysis for bar fill (HP%, XP%)
+  - `_measure_bar_fill()` scans columns left-to-right; a column counts as "filled" if 30%+ of pixels match the HSV range — robust against anti-aliasing and gradients
+  - HP text format in Blox Fruits is "current / max" — `_parse_hp_text()` handles both "/" and "|" separators
+  - UI region coordinates (DEFAULT_REGIONS) are at 1920x1080 base; `_scale_region()` adapts to actual monitor
+  - Level validation bounds (1-2550) prevent garbage OCR reads from corrupting state
+  - When max_hp is unknown and OCR fails, falling back to percentage-as-integer (hp=fill*100, max_hp=100) preserves the HP ratio for decision-making
 ---
