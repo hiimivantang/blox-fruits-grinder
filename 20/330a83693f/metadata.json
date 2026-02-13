@@ -1,0 +1,29 @@
+{
+  "cli_version": "0.4.2",
+  "checkpoint_id": "20330a83693f",
+  "strategy": "manual-commit",
+  "branch": "ralph/blox-fruits-grinder",
+  "checkpoints_count": 1,
+  "files_touched": [
+    "prd.json",
+    "progress.txt",
+    "scripts/test_template_matcher.py",
+    "src/vision/template_matcher.py"
+  ],
+  "sessions": [
+    {
+      "metadata": "/20/330a83693f/0/metadata.json",
+      "transcript": "/20/330a83693f/0/full.jsonl",
+      "context": "/20/330a83693f/0/context.md",
+      "content_hash": "/20/330a83693f/0/content_hash.txt",
+      "prompt": "/20/330a83693f/0/prompt.txt"
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 1015,
+    "cache_creation_tokens": 26434,
+    "cache_read_tokens": 638682,
+    "output_tokens": 157,
+    "api_call_count": 19
+  }
+}
