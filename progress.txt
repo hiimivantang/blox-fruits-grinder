@@ -4,6 +4,8 @@
 - Project uses customtkinter for GUI, opencv-python + mss for screen capture, easyocr for OCR, pyautogui for input
 - Config files live in `config/` as JSON
 - All source packages under `src/` with sub-packages: core, vision, automation, combat, navigation, quests, gui
+- TemplateMatcher.find() returns center coordinates (for easy click targeting); templates go in `assets/templates/` as PNG
+- Vision modules accept/return BGR numpy arrays (OpenCV convention); ScreenCapture handles BGRA→BGR conversion
 
 ---
 
@@ -45,4 +47,17 @@
   - pyautogui.typewrite() only works with ASCII characters; for unicode use pyautogui.write()
   - pyautogui.hotkey(*keys) is the simplest way to do key combos like Ctrl+C
   - On macOS, pyautogui needs accessibility permissions (System Preferences > Privacy > Accessibility)
+---
+
+## 2026-02-13 - US-004
+- What was implemented: Template matching module using OpenCV
+- Files changed:
+  - Created `src/vision/template_matcher.py` — TemplateMatcher class with find(), find_all(), wait_for(), and resolution scaling
+  - Created `scripts/test_template_matcher.py` — test script that creates a synthetic template from a screenshot region and validates matching
+- **Learnings for future iterations:**
+  - cv2.matchTemplate with TM_CCOEFF_NORMED returns values in [-1, 1]; threshold of 0.8 works well for exact UI elements
+  - Non-maximum suppression is needed for find_all() since matchTemplate returns dense overlapping results
+  - Templates should be authored at 1920x1080; the matcher auto-scales for other resolutions using cv2.INTER_AREA
+  - Template caching in a dict avoids redundant disk reads for frequently checked templates
+  - MatchResult returns center coordinates (not top-left) which is more useful for click targeting
 ---
