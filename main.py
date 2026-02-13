@@ -1,6 +1,7 @@
 """Blox Fruits Grinder Bot - Main Entry Point."""
 
 import argparse
+import logging
 import sys
 
 
@@ -23,8 +24,23 @@ def parse_args() -> argparse.Namespace:
 
 
 def main() -> None:
+    logging.basicConfig(
+        level=logging.INFO,
+        format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
+    )
+
     args = parse_args()
-    print(f"Blox Fruits Grinder Bot starting (headless={args.headless}, config={args.config})")
+
+    if args.headless:
+        from src.core.grinder import Grinder
+
+        grinder = Grinder()
+        grinder.start()
+    else:
+        from src.gui.app import BotGUI
+
+        app = BotGUI()
+        app.mainloop()
 
 
 if __name__ == "__main__":

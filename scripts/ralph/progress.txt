@@ -11,6 +11,7 @@ Started: Thu Feb 12 20:21:10 +08 2026
 - Google-style docstrings, full PEP 484 type hints on all public methods
 - State machine uses StateHandler ABC with enter()/update()/exit() lifecycle
 - Enemy detection uses HSV red health bar filtering (hue 0-10 and 170-180) with contour analysis; scan area excludes HUD
+- GUI runs on main thread; bot on daemon thread. Use `self.after(0, callback)` for thread-safe UI updates from bot thread
 
 ---
 
@@ -73,4 +74,27 @@ Started: Thu Feb 12 20:21:10 +08 2026
   - OCR lazy-imported inside method to avoid circular imports and slow EasyOCR load
   - Reconnect verification: `PlayerState.level > 0` after 5 retries with 3s waits
   - macOS Roblox relaunch: `open -a Roblox`; process check: `pgrep -f RobloxPlayer`
+---
+
+## 2026-02-13 - US-025
+- What was implemented
+  - Created `src/gui/app.py` with BotGUI class using customtkinter
+  - Dark-themed window titled "Blox Fruits Grinder" (480x280)
+  - Start, Stop, and Pause/Resume buttons controlling the grinder loop
+  - Bot state indicator label showing current state with color coding (Idle, Grinding, Traveling, Combat, Dead, Disconnected, etc.)
+  - Bot runs on a separate daemon thread so GUI remains responsive; pause implemented via flag in the tick loop
+  - Window close prompts yes/no confirmation dialog if bot is still running
+  - AntiAFK starts/stops alongside the grinder
+  - Updated `main.py` to launch BotGUI when not in headless mode, Grinder.start() when headless
+- Files changed
+  - `src/gui/app.py` (new)
+  - `main.py` (modified — added GUI vs headless launch, logging setup)
+  - `prd.json` (US-025 passes: true)
+- **Learnings for future iterations:**
+  - customtkinter's `CTk` subclass is the main window; use `set_appearance_mode("dark")` before widget creation
+  - Bot thread must be `daemon=True` so it dies with the main process; use `self.after(0, callback)` to safely update UI from background threads
+  - Pause is a simple boolean flag checked in the grinder tick loop — no need to pause/resume the thread itself
+  - `Grinder.start()` blocks, so the GUI must replicate the startup sequence directly and run the tick loop itself
+  - `BotStateMachine.set_on_transition()` callback exists but polling is simpler for the GUI's needs (500ms interval)
+  - `tkinter.messagebox` must be imported explicitly; the `tk` namespace doesn't auto-include it
 ---
