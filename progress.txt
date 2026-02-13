@@ -21,6 +21,11 @@
 - BotStateMachine in `src/core/state_machine.py`: register StateHandler subclasses via `register_handler(BotState, handler)`, call `start()` then `tick()` in loop
 - BotState enum has 9 states: IDLE, TRAVELING, QUEST_ACCEPT, COMBAT, QUEST_TURNIN, STAT_ALLOCATE, DEAD, DISCONNECTED, SEA_TRANSITION
 - StateHandler.update() returns Optional[BotState] — None = stay, BotState = transition; use force_transition() for external interrupts
+- Navigator.walk_to_npc() uses screen-center-relative direction; also checks for interact_prompt and NPC marker templates
+- Stuck detection uses pixel mean comparison on the center 200x200 region of the screen — tolerance is 15 "pixels" (actually mean-derived values)
+- Unstuck routine: jump → random move → jump+move → fly+move → reset tracking state
+- NPC interaction templates: interact_prompt, dialogue_box, dialogue_option, npc_marker, quest_npc_marker, npc_icon
+- handle_dialogue() clicks through dialogue_option first (quest-specific), then dialogue_box (generic advance)
 
 ---
 
@@ -157,4 +162,18 @@
   - transition_log stores dicts with timestamp/from/to — useful for debugging and GUI display
   - on_transition callback lets external systems (GUI, logging) react to state changes without coupling
   - Future state handlers (Grinder, Navigator, etc.) should implement StateHandler and be registered with register_handler()
+---
+
+## 2026-02-13 - US-012
+- What was implemented: NPC interaction (walk_to_npc, interact, handle_dialogue) and unstuck detection (is_stuck, unstuck) added to Navigator
+- Files changed:
+  - Modified `src/navigation/navigator.py` — Added walk_to_npc(), interact(), handle_dialogue(), is_stuck(), unstuck(), _estimate_position(), _find_npc_marker(); new imports (random, numpy, MatchResult); new constants (INTERACT_KEY, JUMP_KEY, STUCK_THRESHOLD_SECONDS, etc.); added position tracking state to __init__
+  - Modified `prd.json` — Set US-012 passes to true
+- **Learnings for future iterations:**
+  - Position estimation uses pixel mean values from center 200x200 screen region as a proxy — no actual game coordinates available externally, so comparing scene pixel averages detects movement
+  - Stuck tolerance of 15 in mean-derived space works because even small character movement changes the background significantly
+  - NPC marker templates (npc_marker, quest_npc_marker, npc_icon) use FileNotFoundError catching so missing templates don't crash — graceful degradation
+  - Dialogue handling prioritizes dialogue_option templates over generic dialogue_box to correctly click quest-specific options first
+  - The interact key in Blox Fruits is 'E'; the interact_prompt template should capture the "[E] Interact" prompt that appears near NPCs
+  - Unstuck routine resets _last_position and _position_unchanged_since to prevent immediate re-trigger
 ---
