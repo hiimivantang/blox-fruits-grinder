@@ -1,0 +1,31 @@
+{
+  "cli_version": "0.4.2",
+  "checkpoint_id": "ec8a273dd3bf",
+  "session_id": "d0247ae8-bc34-4988-8304-b6f806d2808f",
+  "strategy": "manual-commit",
+  "created_at": "2026-02-13T09:49:36.641202Z",
+  "branch": "ralph/blox-fruits-grinder",
+  "checkpoints_count": 1,
+  "files_touched": [
+    "prd.json",
+    "progress.txt",
+    "src/core/state_machine.py"
+  ],
+  "agent": "Claude Code",
+  "token_usage": {
+    "input_tokens": 10153,
+    "cache_creation_tokens": 33814,
+    "cache_read_tokens": 675419,
+    "output_tokens": 166,
+    "api_call_count": 18
+  },
+  "initial_attribution": {
+    "calculated_at": "2026-02-13T09:49:36.618673Z",
+    "agent_lines": 223,
+    "human_added": 2097,
+    "human_modified": 0,
+    "human_removed": 0,
+    "total_committed": 2320,
+    "agent_percentage": 9.612068965517242
+  }
+}
