@@ -1,0 +1,29 @@
+{
+  "cli_version": "0.4.2",
+  "checkpoint_id": "2234313273dc",
+  "strategy": "manual-commit",
+  "branch": "ralph/blox-fruits-grinder",
+  "checkpoints_count": 1,
+  "files_touched": [
+    "config/bosses.json",
+    "prd.json",
+    "progress.txt",
+    "src/combat/boss_farmer.py"
+  ],
+  "sessions": [
+    {
+      "metadata": "/22/34313273dc/0/metadata.json",
+      "transcript": "/22/34313273dc/0/full.jsonl",
+      "context": "/22/34313273dc/0/context.md",
+      "content_hash": "/22/34313273dc/0/content_hash.txt",
+      "prompt": "/22/34313273dc/0/prompt.txt"
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 26,
+    "cache_creation_tokens": 74260,
+    "cache_read_tokens": 1693714,
+    "output_tokens": 279,
+    "api_call_count": 25
+  }
+}
