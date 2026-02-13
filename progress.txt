@@ -53,6 +53,8 @@
 - Module-level dict constants with mixed value types need explicit `dict[str, object]` annotations for mypy invariance
 - Sea transition thresholds: First→Second at level 700, Second→Third at level 1500
 - SeaTransition in `src/navigation/sea_transition.py`: `should_transition(level, sea)` to check, `transition(current_sea)` to execute
+- AntiAFK in `src/core/anti_afk.py`: daemon background thread; call `start()` to begin, `stop()` to end; uses _running bool flag for thread control
+- Popup templates: popup_premium, popup_gamepass, popup_gift, popup_chat_message, popup_close_button, popup_x_button — all use FileNotFoundError graceful degradation
 
 ---
 
@@ -339,4 +341,20 @@
   - Cutscene handling after sea transition: check for skip button templates, try Escape key, and verify HUD returns (PlayerState.update() can read level)
   - _SeaTransitionHandler always returns IDLE after completion — lets the grinder re-evaluate the new sea and pick appropriate quests
   - Transition verification uses dual approach: check PlayerState.sea directly, then fall back to level-based inference
+---
+
+## 2026-02-13 - US-023
+- What was implemented: Anti-AFK and popup handling — background thread that sends periodic anti-AFK inputs and detects/dismisses common popups
+- Files changed:
+  - Created `src/core/anti_afk.py` — AntiAFK class with start(), stop(), _send_afk_input(), _scan_and_dismiss_popups(), _dismiss_popup()
+  - Modified `prd.json` — Set US-023 passes to true
+- **Learnings for future iterations:**
+  - AntiAFK runs as a daemon thread (daemon=True) so it doesn't prevent program exit
+  - Anti-AFK interval is 60s (Roblox AFK kick timer is typically 20 minutes, but frequent small inputs are safer)
+  - Popup scan interval is 5s — frequent enough to catch popups quickly without excessive CPU usage from screen capture
+  - Popup templates use FileNotFoundError catching (same graceful degradation pattern as NPC markers, boss detection, etc.)
+  - _dismiss_popup tries Escape key first (works for most Roblox dialogs), then falls back to clicking the popup position
+  - After dismissing a popup, re-captures screen to handle stacked popups (Roblox sometimes shows multiple prompts)
+  - Anti-AFK inputs alternate between camera wiggle (mouse drag) and jump (space key) to vary the pattern
+  - Thread safety: the _running flag is a simple bool; Python's GIL makes this safe for the start/stop pattern used here
 ---
