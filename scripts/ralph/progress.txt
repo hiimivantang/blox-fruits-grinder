@@ -12,6 +12,9 @@ Started: Thu Feb 12 20:21:10 +08 2026
 - State machine uses StateHandler ABC with enter()/update()/exit() lifecycle
 - Enemy detection uses HSV red health bar filtering (hue 0-10 and 170-180) with contour analysis; scan area excludes HUD
 - GUI runs on main thread; bot on daemon thread. Use `self.after(0, callback)` for thread-safe UI updates from bot thread
+- GUI uses `_GUILogHandler(logging.Handler)` to forward log records to the log feed; attaches to root logger, removes on close
+- Dashboard stats update every 2s; state indicator polls every 500ms — separate intervals for different urgencies
+- XP/hour tracks cumulative level-percent gained across level-ups; `_calculate_xp_per_hour()` handles level transitions
 
 ---
 
@@ -97,4 +100,24 @@ Started: Thu Feb 12 20:21:10 +08 2026
   - `Grinder.start()` blocks, so the GUI must replicate the startup sequence directly and run the tick loop itself
   - `BotStateMachine.set_on_transition()` callback exists but polling is simpler for the GUI's needs (500ms interval)
   - `tkinter.messagebox` must be imported explicitly; the `tk` namespace doesn't auto-include it
+---
+
+## 2026-02-13 - US-026
+- What was implemented
+  - Extended `src/gui/app.py` with Dashboard tab and Log tab using CTkTabview
+  - Dashboard tab: current level, sea, XP/hour, ETA to max, current quest, kill count, quests completed, session duration, and level progress bar (1-2550)
+  - Log tab: scrolling tk.Text with color-coded log entries (INFO=blue, WARNING=yellow, ERROR=red, DEBUG=gray) via `_GUILogHandler` attached to root logger
+  - XP/hour calculation with cumulative tracking across level-ups
+  - Stats update every 2 seconds; state indicator polls every 500ms
+  - Window resized from 480x280 to 560x520 to accommodate new tabs
+- Files changed
+  - `src/gui/app.py` (modified — added Dashboard tab, Log tab, _GUILogHandler, XP tracking, progress bar)
+  - `prd.json` (US-026 passes: true)
+- **Learnings for future iterations:**
+  - `tk.Text` widget works inside customtkinter frames for the log feed — `ctk.CTkTextbox` exists but tk.Text gives finer control over tag colors
+  - `_GUILogHandler` uses `self.after(0, callback)` to safely emit log records from any thread to the main thread
+  - XP/hour uses "level-percent" as the unit (100% = one full level); tracks deltas across level-ups by accumulating (100% - old_pct) + new_pct for each transition
+  - Log line trimming: track count and delete from "1.0" to prevent unbounded memory growth; set state="disabled" to prevent user edits, toggle to "normal" for inserts
+  - `CTkScrollbar` command binds to `tk.Text.yview`; Text yscrollcommand binds to scrollbar.set — standard scrollbar wiring
+  - Must remove `_GUILogHandler` from root logger in `_on_close()` to prevent errors after widget destruction
 ---

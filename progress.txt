@@ -59,6 +59,9 @@
 - Disconnect detection templates: disconnect_screen, connection_lost, error_code, kicked_screen; reconnect templates: reconnect_button, rejoin_button, retry_button
 - `is_roblox_running()` uses `pgrep -f RobloxPlayer` on macOS; relaunch via `open -a Roblox`
 - BotState.DISCONNECTED handler registered in Grinder; IDLE checks `is_disconnected()`, COMBAT checks `is_roblox_running()` (lightweight)
+- GUI uses `_GUILogHandler(logging.Handler)` to forward log records to the log feed; attaches to root logger, removes on close
+- Dashboard stats update every 2s; state indicator polls every 500ms — separate intervals for different urgencies
+- XP/hour tracks cumulative level-percent gained across level-ups; `_calculate_xp_per_hour()` handles level transitions
 
 ---
 
@@ -378,4 +381,18 @@
   - Roblox relaunch on macOS uses `open -a Roblox` which handles the app bundle path automatically
   - The _DisconnectedHandler always transitions to IDLE after successful reconnect — lets the grinder re-evaluate state fresh
   - `_rejoin_blox_fruits()` looks for templates like "rejoin_last_server", "blox_fruits_icon", "play_button" — these need to be created as template images
+---
+
+## 2026-02-13 - US-026
+- What was implemented: GUI real-time stats display and log feed — Dashboard tab with level, sea, XP/hour, ETA, quest, kills, session duration, and progress bar; Log tab with color-coded scrolling log feed
+- Files changed:
+  - Modified `src/gui/app.py` — Added Dashboard tab (stats grid + level progress bar), Log tab (tk.Text + CTkScrollbar + color tags), _GUILogHandler for thread-safe log forwarding, XP/hour calculation with level-up tracking, separate 2s stats poll interval
+  - Modified `prd.json` — Set US-026 passes to true
+- **Learnings for future iterations:**
+  - `tk.Text` widget works inside customtkinter for the log feed — gives finer control over tag-based coloring than CTkTextbox
+  - `_GUILogHandler` uses `self.after(0, callback)` to safely emit log records from any thread to the main thread
+  - XP/hour uses "level-percent" as the unit (100% = one full level); tracks deltas across level-ups by accumulating (100% - old_pct) + new_pct
+  - Log line trimming via count tracking + delete from "1.0" prevents unbounded memory growth
+  - Must remove `_GUILogHandler` from root logger in `_on_close()` to prevent errors after widget destruction
+  - Dashboard and Log are CTkTabview tabs; window resized from 480x280 to 560x520
 ---
