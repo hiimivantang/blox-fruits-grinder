@@ -29,6 +29,7 @@
 - Quest templates: quest_tracker (tracker panel), quest_complete (completion notification)
 - Quest tracker region: top-right (1550, 200, 350x60 @1920x1080); reward region: mid-screen (700, 400, 520x80)
 - QuestManager tracks active quest + kill counts; delegates NPC interaction to Navigator
+- `QuestManager.select_best_quest(level, sea, current_island)` uses RoutePlanner first, QuestDB fallback, with local-island preference (70% XP threshold) and level undercut skip (30 levels)
 
 ---
 
@@ -194,4 +195,16 @@
   - QuestManager reuses Navigator's walk_to_npc(), interact(), and handle_dialogue() for NPC interactions — avoids duplicating NPC logic
   - `_parse_quest_progress()` follows same OCR artifact cleanup pattern (O→0, l→1) used in PlayerState parsers
   - The active quest and kill counts are tracked internally; `is_quest_complete` property provides easy completion check
+---
+
+## 2026-02-13 - US-014
+- What was implemented: Optimal quest picker — `select_best_quest(level, sea, current_island)` method on QuestManager
+- Files changed:
+  - Modified `src/quests/quest_manager.py` — Added `select_best_quest()` method, imported QuestDB and RoutePlanner, added `quest_db` and `route_planner` constructor params, added class constants LEVEL_UNDERCUT_THRESHOLD and LOCAL_XP_RATIO
+  - Modified `prd.json` — Set US-014 passes to true
+- **Learnings for future iterations:**
+  - RoutePlanner returns RouteEntry (with quest_id), not Quest — must call QuestDB.get_quest_by_id() to get the full Quest object
+  - Local-island preference at 70% XP ratio is a good balance: avoids pointless travel but doesn't trap the player on a bad island
+  - Level undercut threshold of 30 levels prevents grinding quests with severely diminished XP returns
+  - The method returns None if no suitable quest exists — callers must handle this (e.g., sea transition check or idle state)
 ---

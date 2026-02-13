@@ -9,7 +9,8 @@ import numpy as np
 
 from src.automation.input_controller import InputController
 from src.navigation.navigator import Navigator
-from src.quests.quest_db import Quest
+from src.quests.quest_db import Quest, QuestDB
+from src.quests.route_planner import RoutePlanner
 from src.vision.ocr_reader import OCRReader
 from src.vision.screen_capture import ScreenCapture
 from src.vision.template_matcher import TemplateMatcher
@@ -35,6 +36,14 @@ class QuestManager:
     tracker UI via OCR and template matching.
     """
 
+    # Quests with level_required more than this many levels below the player
+    # are skipped due to diminishing XP returns.
+    LEVEL_UNDERCUT_THRESHOLD = 30
+
+    # XP ratio: if a local-island quest gives at least this fraction of the
+    # optimal quest's XP, prefer it to avoid travel time.
+    LOCAL_XP_RATIO = 0.70
+
     def __init__(
         self,
         navigator: Optional[Navigator] = None,
@@ -42,6 +51,8 @@ class QuestManager:
         ocr_reader: Optional[OCRReader] = None,
         template_matcher: Optional[TemplateMatcher] = None,
         input_controller: Optional[InputController] = None,
+        quest_db: Optional[QuestDB] = None,
+        route_planner: Optional[RoutePlanner] = None,
         base_resolution: tuple[int, int] = (1920, 1080),
     ) -> None:
         """Initialize quest manager.
@@ -52,6 +63,8 @@ class QuestManager:
             ocr_reader: OCRReader instance for reading quest text.
             template_matcher: TemplateMatcher instance for detecting UI elements.
             input_controller: InputController instance for sending inputs.
+            quest_db: QuestDB instance for querying quest data.
+            route_planner: RoutePlanner instance for leveling routes.
             base_resolution: The resolution UI regions were defined at.
         """
         self._screen = screen_capture or ScreenCapture()
@@ -61,6 +74,8 @@ class QuestManager:
         self._navigator = navigator or Navigator(
             self._input, self._screen, self._matcher
         )
+        self._quest_db = quest_db or QuestDB()
+        self._route_planner = route_planner or RoutePlanner()
         self._base_resolution = base_resolution
 
         # Current quest state
@@ -89,6 +104,83 @@ class QuestManager:
         if self._active_quest is None:
             return False
         return self._current_kills >= self._required_kills > 0
+
+    def select_best_quest(
+        self, level: int, sea: str, current_island: str
+    ) -> Optional[Quest]:
+        """Pick the best quest for the player's level, maximising XP/hour.
+
+        Selection strategy (in order):
+        1. Use RoutePlanner to get the pre-planned quest for this level.
+        2. If no route entry exists, fall back to QuestDB.get_best_quest().
+        3. If the selected quest is on a different island, check whether
+           a quest on the *current* island provides at least LOCAL_XP_RATIO
+           of the XP reward — if so, prefer the local quest to save travel time.
+        4. Skip any quest whose level_required is more than
+           LEVEL_UNDERCUT_THRESHOLD levels below the player (diminishing returns).
+
+        Args:
+            level: Player's current level.
+            sea: Current sea ('First', 'Second', or 'Third').
+            current_island: The island the player is currently on.
+
+        Returns:
+            The best Quest to grind, or None if nothing suitable is available.
+        """
+        best: Optional[Quest] = None
+
+        # --- Step 1: try the pre-planned leveling route ---
+        route = self._route_planner.get_current_route(level)
+        if route is not None:
+            quest = self._quest_db.get_quest_by_id(route.quest_id)
+            if quest is not None:
+                best = quest
+                logger.debug(
+                    "Route planner suggests: %s on %s", quest.name, quest.island,
+                )
+
+        # --- Step 2: fallback to QuestDB if no route match ---
+        if best is None:
+            best = self._quest_db.get_best_quest(level, sea)
+            if best is not None:
+                logger.debug(
+                    "QuestDB fallback suggests: %s on %s", best.name, best.island,
+                )
+
+        if best is None:
+            logger.warning("No quest available for level %d in %s Sea", level, sea)
+            return None
+
+        # --- Step 3: skip quests too far below current level ---
+        if level - best.level_required > self.LEVEL_UNDERCUT_THRESHOLD:
+            logger.info(
+                "Best quest %s (lvl %d) is %d levels below player (%d) — skipping",
+                best.name, best.level_required,
+                level - best.level_required, level,
+            )
+            return None
+
+        # --- Step 4: prefer a local quest to avoid travel time ---
+        if best.island != current_island:
+            local_quests = [
+                q for q in self._quest_db.get_quests_for_island(current_island)
+                if q.level_required <= level
+                and not q.is_boss
+                and level - q.level_required <= self.LEVEL_UNDERCUT_THRESHOLD
+            ]
+            if local_quests:
+                # Pick the local quest with the highest XP reward
+                best_local = max(local_quests, key=lambda q: q.xp_reward)
+                if best_local.xp_reward >= best.xp_reward * self.LOCAL_XP_RATIO:
+                    logger.info(
+                        "Preferring local quest %s (%d XP) over %s (%d XP) to avoid travel",
+                        best_local.name, best_local.xp_reward,
+                        best.name, best.xp_reward,
+                    )
+                    return best_local
+
+        logger.info("Selected quest: %s on %s (%d XP)", best.name, best.island, best.xp_reward)
+        return best
 
     def accept_quest(self, quest: Quest) -> bool:
         """Navigate to the quest NPC, interact, and accept the quest through dialogue.
