@@ -1,0 +1,677 @@
+{
+  "description": "Optimal leveling routes for Blox Fruits levels 1-2550. Each entry defines which quest to grind for a level range. Edit this file to customize your preferred grinding spots.",
+  "routes": [
+    {
+      "level_min": 1,
+      "level_max": 9,
+      "sea": "First",
+      "island": "Pirate Starter Island",
+      "quest_id": "q_002",
+      "notes": "Starter quest — Bandits are easy to kill at low levels"
+    },
+    {
+      "level_min": 10,
+      "level_max": 14,
+      "sea": "First",
+      "island": "Jungle",
+      "quest_id": "q_003",
+      "notes": "Monkeys — first real grinding quest"
+    },
+    {
+      "level_min": 15,
+      "level_max": 29,
+      "sea": "First",
+      "island": "Jungle",
+      "quest_id": "q_004",
+      "notes": "Gorillas — good XP for early levels"
+    },
+    {
+      "level_min": 30,
+      "level_max": 39,
+      "sea": "First",
+      "island": "Pirate Village",
+      "quest_id": "q_006",
+      "notes": "Pirates — straightforward grind"
+    },
+    {
+      "level_min": 40,
+      "level_max": 59,
+      "sea": "First",
+      "island": "Pirate Village",
+      "quest_id": "q_007",
+      "notes": "Brutes — good XP jump"
+    },
+    {
+      "level_min": 60,
+      "level_max": 74,
+      "sea": "First",
+      "island": "Desert",
+      "quest_id": "q_009",
+      "notes": "Desert Bandits — open area, easy to farm"
+    },
+    {
+      "level_min": 75,
+      "level_max": 89,
+      "sea": "First",
+      "island": "Desert",
+      "quest_id": "q_010",
+      "notes": "Desert Officers — continue in Desert"
+    },
+    {
+      "level_min": 90,
+      "level_max": 99,
+      "sea": "First",
+      "island": "Frozen Village",
+      "quest_id": "q_011",
+      "notes": "Snow Bandits — clustered spawns"
+    },
+    {
+      "level_min": 100,
+      "level_max": 119,
+      "sea": "First",
+      "island": "Frozen Village",
+      "quest_id": "q_012",
+      "notes": "Snowmen — great XP density"
+    },
+    {
+      "level_min": 120,
+      "level_max": 149,
+      "sea": "First",
+      "island": "Marine Fortress",
+      "quest_id": "q_014",
+      "notes": "Chief Petty Officers — solid consistent grind"
+    },
+    {
+      "level_min": 150,
+      "level_max": 174,
+      "sea": "First",
+      "island": "Lower Skylands",
+      "quest_id": "q_016",
+      "notes": "Sky Bandits — Skylands unlock"
+    },
+    {
+      "level_min": 175,
+      "level_max": 189,
+      "sea": "First",
+      "island": "Middle Skylands",
+      "quest_id": "q_017",
+      "notes": "Dark Masters — middle skylands"
+    },
+    {
+      "level_min": 190,
+      "level_max": 209,
+      "sea": "First",
+      "island": "Prison",
+      "quest_id": "q_018",
+      "notes": "Prisoners — Prison island grind begins"
+    },
+    {
+      "level_min": 210,
+      "level_max": 249,
+      "sea": "First",
+      "island": "Prison",
+      "quest_id": "q_019",
+      "notes": "Dangerous Prisoners — stay in Prison for XP efficiency"
+    },
+    {
+      "level_min": 250,
+      "level_max": 274,
+      "sea": "First",
+      "island": "Colosseum",
+      "quest_id": "q_023",
+      "notes": "Toga Warriors — Colosseum grind"
+    },
+    {
+      "level_min": 275,
+      "level_max": 299,
+      "sea": "First",
+      "island": "Colosseum",
+      "quest_id": "q_024",
+      "notes": "Gladiators — continue in Colosseum"
+    },
+    {
+      "level_min": 300,
+      "level_max": 324,
+      "sea": "First",
+      "island": "Magma Village",
+      "quest_id": "q_025",
+      "notes": "Military Soldiers — Magma Village"
+    },
+    {
+      "level_min": 325,
+      "level_max": 374,
+      "sea": "First",
+      "island": "Magma Village",
+      "quest_id": "q_026",
+      "notes": "Military Spies — stay for good XP"
+    },
+    {
+      "level_min": 375,
+      "level_max": 399,
+      "sea": "First",
+      "island": "Underwater City",
+      "quest_id": "q_028",
+      "notes": "Fishman Warriors — Underwater City"
+    },
+    {
+      "level_min": 400,
+      "level_max": 449,
+      "sea": "First",
+      "island": "Underwater City",
+      "quest_id": "q_029",
+      "notes": "Fishman Commandos — good XP per kill"
+    },
+    {
+      "level_min": 450,
+      "level_max": 474,
+      "sea": "First",
+      "island": "Upper Skylands",
+      "quest_id": "q_031",
+      "notes": "God's Guards — Upper Skylands"
+    },
+    {
+      "level_min": 475,
+      "level_max": 524,
+      "sea": "First",
+      "island": "Upper Skylands",
+      "quest_id": "q_032",
+      "notes": "Shandas — stay in Upper Skylands"
+    },
+    {
+      "level_min": 525,
+      "level_max": 549,
+      "sea": "First",
+      "island": "Upper Skylands",
+      "quest_id": "q_034",
+      "notes": "Royal Squad — continued Upper Skylands"
+    },
+    {
+      "level_min": 550,
+      "level_max": 624,
+      "sea": "First",
+      "island": "Upper Skylands",
+      "quest_id": "q_035",
+      "notes": "Royal Soldiers — long grind through Upper Skylands"
+    },
+    {
+      "level_min": 625,
+      "level_max": 649,
+      "sea": "First",
+      "island": "Fountain City",
+      "quest_id": "q_037",
+      "notes": "Galley Pirates — Fountain City"
+    },
+    {
+      "level_min": 650,
+      "level_max": 699,
+      "sea": "First",
+      "island": "Fountain City",
+      "quest_id": "q_038",
+      "notes": "Galley Captains — last First Sea quest, grind to 700"
+    },
+    {
+      "level_min": 700,
+      "level_max": 724,
+      "sea": "Second",
+      "island": "Kingdom of Rose",
+      "quest_id": "q_040",
+      "notes": "Raiders — Second Sea begins"
+    },
+    {
+      "level_min": 725,
+      "level_max": 774,
+      "sea": "Second",
+      "island": "Kingdom of Rose",
+      "quest_id": "q_041",
+      "notes": "Mercenaries — stay in Kingdom of Rose"
+    },
+    {
+      "level_min": 775,
+      "level_max": 799,
+      "sea": "Second",
+      "island": "Kingdom of Rose",
+      "quest_id": "q_043",
+      "notes": "Swan Pirates — continued Kingdom of Rose"
+    },
+    {
+      "level_min": 800,
+      "level_max": 874,
+      "sea": "Second",
+      "island": "Kingdom of Rose",
+      "quest_id": "q_044",
+      "notes": "Factory Staff — long Kingdom of Rose stretch"
+    },
+    {
+      "level_min": 875,
+      "level_max": 899,
+      "sea": "Second",
+      "island": "Green Zone",
+      "quest_id": "q_046",
+      "notes": "Marine Lieutenants — Green Zone"
+    },
+    {
+      "level_min": 900,
+      "level_max": 949,
+      "sea": "Second",
+      "island": "Green Zone",
+      "quest_id": "q_047",
+      "notes": "Marine Captains — stay in Green Zone"
+    },
+    {
+      "level_min": 950,
+      "level_max": 974,
+      "sea": "Second",
+      "island": "Graveyard Island",
+      "quest_id": "q_049",
+      "notes": "Zombies — Graveyard Island"
+    },
+    {
+      "level_min": 975,
+      "level_max": 999,
+      "sea": "Second",
+      "island": "Graveyard Island",
+      "quest_id": "q_050",
+      "notes": "Vampires — finish Graveyard"
+    },
+    {
+      "level_min": 1000,
+      "level_max": 1049,
+      "sea": "Second",
+      "island": "Snow Mountain",
+      "quest_id": "q_051",
+      "notes": "Snow Troopers — Snow Mountain"
+    },
+    {
+      "level_min": 1050,
+      "level_max": 1099,
+      "sea": "Second",
+      "island": "Snow Mountain",
+      "quest_id": "q_052",
+      "notes": "Winter Warriors — continue Snow Mountain"
+    },
+    {
+      "level_min": 1100,
+      "level_max": 1124,
+      "sea": "Second",
+      "island": "Hot and Cold",
+      "quest_id": "q_053",
+      "notes": "Lab Subordinates — Hot and Cold begins"
+    },
+    {
+      "level_min": 1125,
+      "level_max": 1174,
+      "sea": "Second",
+      "island": "Hot and Cold",
+      "quest_id": "q_054",
+      "notes": "Horned Warriors — continue Hot and Cold"
+    },
+    {
+      "level_min": 1175,
+      "level_max": 1199,
+      "sea": "Second",
+      "island": "Hot and Cold",
+      "quest_id": "q_056",
+      "notes": "Magma Ninjas — Hot and Cold"
+    },
+    {
+      "level_min": 1200,
+      "level_max": 1249,
+      "sea": "Second",
+      "island": "Hot and Cold",
+      "quest_id": "q_057",
+      "notes": "Lava Pirates — last Hot and Cold quest"
+    },
+    {
+      "level_min": 1250,
+      "level_max": 1274,
+      "sea": "Second",
+      "island": "Cursed Ship",
+      "quest_id": "q_058",
+      "notes": "Ship Deckhands — Cursed Ship"
+    },
+    {
+      "level_min": 1275,
+      "level_max": 1299,
+      "sea": "Second",
+      "island": "Cursed Ship",
+      "quest_id": "q_059",
+      "notes": "Ship Engineers — continue Cursed Ship"
+    },
+    {
+      "level_min": 1300,
+      "level_max": 1324,
+      "sea": "Second",
+      "island": "Cursed Ship",
+      "quest_id": "q_060",
+      "notes": "Ship Stewards — continue Cursed Ship"
+    },
+    {
+      "level_min": 1325,
+      "level_max": 1349,
+      "sea": "Second",
+      "island": "Cursed Ship",
+      "quest_id": "q_061",
+      "notes": "Ship Officers — last Cursed Ship quest"
+    },
+    {
+      "level_min": 1350,
+      "level_max": 1374,
+      "sea": "Second",
+      "island": "Ice Castle",
+      "quest_id": "q_062",
+      "notes": "Arctic Warriors — Ice Castle"
+    },
+    {
+      "level_min": 1375,
+      "level_max": 1424,
+      "sea": "Second",
+      "island": "Ice Castle",
+      "quest_id": "q_063",
+      "notes": "Snow Lurkers — continue Ice Castle"
+    },
+    {
+      "level_min": 1425,
+      "level_max": 1449,
+      "sea": "Second",
+      "island": "Forgotten Island",
+      "quest_id": "q_065",
+      "notes": "Sea Soldiers — Forgotten Island"
+    },
+    {
+      "level_min": 1450,
+      "level_max": 1499,
+      "sea": "Second",
+      "island": "Forgotten Island",
+      "quest_id": "q_066",
+      "notes": "Water Fighters — last Second Sea quest, grind to 1500"
+    },
+    {
+      "level_min": 1500,
+      "level_max": 1524,
+      "sea": "Third",
+      "island": "Port Town",
+      "quest_id": "q_068",
+      "notes": "Pirate Millionaires — Third Sea begins"
+    },
+    {
+      "level_min": 1525,
+      "level_max": 1574,
+      "sea": "Third",
+      "island": "Port Town",
+      "quest_id": "q_069",
+      "notes": "Pistol Billionaires — continue Port Town"
+    },
+    {
+      "level_min": 1575,
+      "level_max": 1599,
+      "sea": "Third",
+      "island": "Hydra Island",
+      "quest_id": "q_071",
+      "notes": "Dragon Crew Warriors — Hydra Island"
+    },
+    {
+      "level_min": 1600,
+      "level_max": 1624,
+      "sea": "Third",
+      "island": "Hydra Island",
+      "quest_id": "q_072",
+      "notes": "Dragon Crew Archers — continue Hydra"
+    },
+    {
+      "level_min": 1625,
+      "level_max": 1649,
+      "sea": "Third",
+      "island": "Hydra Island",
+      "quest_id": "q_073",
+      "notes": "Hydra Enforcers — continue Hydra"
+    },
+    {
+      "level_min": 1650,
+      "level_max": 1699,
+      "sea": "Third",
+      "island": "Hydra Island",
+      "quest_id": "q_074",
+      "notes": "Venomous Assailants — last Hydra quest"
+    },
+    {
+      "level_min": 1700,
+      "level_max": 1724,
+      "sea": "Third",
+      "island": "Great Tree",
+      "quest_id": "q_076",
+      "notes": "Marine Commodores — Great Tree"
+    },
+    {
+      "level_min": 1725,
+      "level_max": 1774,
+      "sea": "Third",
+      "island": "Great Tree",
+      "quest_id": "q_077",
+      "notes": "Marine Rear Admirals — continue Great Tree"
+    },
+    {
+      "level_min": 1775,
+      "level_max": 1799,
+      "sea": "Third",
+      "island": "Floating Turtle",
+      "quest_id": "q_079",
+      "notes": "Fishman Raiders — Floating Turtle"
+    },
+    {
+      "level_min": 1800,
+      "level_max": 1824,
+      "sea": "Third",
+      "island": "Floating Turtle",
+      "quest_id": "q_080",
+      "notes": "Fishman Captains — continue Floating Turtle"
+    },
+    {
+      "level_min": 1825,
+      "level_max": 1849,
+      "sea": "Third",
+      "island": "Deep Forest",
+      "quest_id": "q_081",
+      "notes": "Forest Pirates — Deep Forest begins"
+    },
+    {
+      "level_min": 1850,
+      "level_max": 1899,
+      "sea": "Third",
+      "island": "Deep Forest",
+      "quest_id": "q_082",
+      "notes": "Mythological Pirates — continue Deep Forest"
+    },
+    {
+      "level_min": 1900,
+      "level_max": 1924,
+      "sea": "Third",
+      "island": "Deep Forest",
+      "quest_id": "q_084",
+      "notes": "Jungle Pirates — continue Deep Forest"
+    },
+    {
+      "level_min": 1925,
+      "level_max": 1974,
+      "sea": "Third",
+      "island": "Deep Forest",
+      "quest_id": "q_085",
+      "notes": "Musketeer Pirates — last Deep Forest quest"
+    },
+    {
+      "level_min": 1975,
+      "level_max": 1999,
+      "sea": "Third",
+      "island": "Haunted Castle",
+      "quest_id": "q_087",
+      "notes": "Reborn Skeletons — Haunted Castle"
+    },
+    {
+      "level_min": 2000,
+      "level_max": 2024,
+      "sea": "Third",
+      "island": "Haunted Castle",
+      "quest_id": "q_088",
+      "notes": "Living Zombies — continue Haunted Castle"
+    },
+    {
+      "level_min": 2025,
+      "level_max": 2049,
+      "sea": "Third",
+      "island": "Haunted Castle",
+      "quest_id": "q_089",
+      "notes": "Demonic Souls — continue Haunted Castle"
+    },
+    {
+      "level_min": 2050,
+      "level_max": 2074,
+      "sea": "Third",
+      "island": "Haunted Castle",
+      "quest_id": "q_090",
+      "notes": "Possessed Mummies — last Haunted Castle quest"
+    },
+    {
+      "level_min": 2075,
+      "level_max": 2099,
+      "sea": "Third",
+      "island": "Peanut Land",
+      "quest_id": "q_091",
+      "notes": "Peanut Scouts — Peanut Land"
+    },
+    {
+      "level_min": 2100,
+      "level_max": 2124,
+      "sea": "Third",
+      "island": "Peanut Land",
+      "quest_id": "q_092",
+      "notes": "Peanut Presidents — continue Peanut Land"
+    },
+    {
+      "level_min": 2125,
+      "level_max": 2149,
+      "sea": "Third",
+      "island": "Ice Cream Land",
+      "quest_id": "q_093",
+      "notes": "Ice Cream Chefs — Ice Cream Land"
+    },
+    {
+      "level_min": 2150,
+      "level_max": 2199,
+      "sea": "Third",
+      "island": "Ice Cream Land",
+      "quest_id": "q_094",
+      "notes": "Ice Cream Commanders — continue Ice Cream Land"
+    },
+    {
+      "level_min": 2200,
+      "level_max": 2224,
+      "sea": "Third",
+      "island": "Cake Land",
+      "quest_id": "q_096",
+      "notes": "Cookie Crafters — Cake Land"
+    },
+    {
+      "level_min": 2225,
+      "level_max": 2249,
+      "sea": "Third",
+      "island": "Cake Land",
+      "quest_id": "q_097",
+      "notes": "Cake Guards — continue Cake Land"
+    },
+    {
+      "level_min": 2250,
+      "level_max": 2274,
+      "sea": "Third",
+      "island": "Cake Land",
+      "quest_id": "q_098",
+      "notes": "Baking Staff — continue Cake Land"
+    },
+    {
+      "level_min": 2275,
+      "level_max": 2299,
+      "sea": "Third",
+      "island": "Cake Land",
+      "quest_id": "q_099",
+      "notes": "Head Bakers — last Cake Land quest"
+    },
+    {
+      "level_min": 2300,
+      "level_max": 2324,
+      "sea": "Third",
+      "island": "Chocolate Land",
+      "quest_id": "q_100",
+      "notes": "Cocoa Warriors — Chocolate Land"
+    },
+    {
+      "level_min": 2325,
+      "level_max": 2349,
+      "sea": "Third",
+      "island": "Chocolate Land",
+      "quest_id": "q_101",
+      "notes": "Chocolate Bar Battlers — continue Chocolate Land"
+    },
+    {
+      "level_min": 2350,
+      "level_max": 2374,
+      "sea": "Third",
+      "island": "Chocolate Land",
+      "quest_id": "q_102",
+      "notes": "Sweet Thieves — continue Chocolate Land"
+    },
+    {
+      "level_min": 2375,
+      "level_max": 2399,
+      "sea": "Third",
+      "island": "Chocolate Land",
+      "quest_id": "q_103",
+      "notes": "Candy Rebels — last Chocolate Land quest"
+    },
+    {
+      "level_min": 2400,
+      "level_max": 2424,
+      "sea": "Third",
+      "island": "Candy Cane Land",
+      "quest_id": "q_104",
+      "notes": "Candy Pirates — Candy Cane Land"
+    },
+    {
+      "level_min": 2425,
+      "level_max": 2449,
+      "sea": "Third",
+      "island": "Candy Cane Land",
+      "quest_id": "q_105",
+      "notes": "Snow Demons — continue Candy Cane Land"
+    },
+    {
+      "level_min": 2450,
+      "level_max": 2474,
+      "sea": "Third",
+      "island": "Tiki Outpost",
+      "quest_id": "q_106",
+      "notes": "Isle Outlaws — Tiki Outpost"
+    },
+    {
+      "level_min": 2475,
+      "level_max": 2499,
+      "sea": "Third",
+      "island": "Tiki Outpost",
+      "quest_id": "q_107",
+      "notes": "Island Boys — continue Tiki Outpost"
+    },
+    {
+      "level_min": 2500,
+      "level_max": 2524,
+      "sea": "Third",
+      "island": "Tiki Outpost",
+      "quest_id": "q_108",
+      "notes": "Sun-kissed Warriors — continue Tiki Outpost"
+    },
+    {
+      "level_min": 2525,
+      "level_max": 2550,
+      "sea": "Third",
+      "island": "Tiki Outpost",
+      "quest_id": "q_109",
+      "notes": "Isle Champions — final grind to max level"
+    }
+  ]
+}

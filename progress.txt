@@ -16,6 +16,8 @@
 - Stats menu key is 'M' in Blox Fruits; needs ~0.8s wait after open for animation
 - Quest data lives in `config/quests.json` (109 entries); loaded by `QuestDB` from `src/quests/quest_db.py`
 - `QuestDB.get_best_quest(level, sea)` returns highest-level non-boss quest the player qualifies for
+- Leveling routes live in `config/leveling_routes.json` (83 entries); loaded by `RoutePlanner` from `src/quests/route_planner.py`
+- `RoutePlanner.get_current_route(level)` returns the RouteEntry for the player's level bracket (quest_id, island, sea, notes)
 
 ---
 
@@ -125,4 +127,18 @@
   - `get_best_quest()` excludes boss quests by default — they have spawn timers and are unreliable for continuous grinding
   - Quest database uses simple sequential IDs (q_001 through q_109); quest_file path defaults via project root detection using `__file__`
   - The Quest dataclass is intentionally simple (no NPC coordinates) since those are screen-position-dependent and belong in the navigation layer
+---
+
+## 2026-02-13 - US-009
+- What was implemented: Leveling route configuration with full 1-2550 coverage
+- Files changed:
+  - Created `config/leveling_routes.json` — 83 route entries covering levels 1–2550 with no gaps, referencing quest IDs from quests.json
+  - Created `src/quests/route_planner.py` — RoutePlanner class with RouteEntry dataclass, loads routes from JSON, provides `get_current_route(level)` method
+  - Modified `prd.json` — Set US-009 passes to true
+- **Learnings for future iterations:**
+  - Route entries reference quest_ids from quests.json; RoutePlanner only returns the RouteEntry, not the Quest — callers use QuestDB.get_quest_by_id() to look up full quest details
+  - Routes are sorted by level_min on load for consistent ordering
+  - The routes file includes human-readable notes per entry to make manual editing easier
+  - Boss quests (is_boss=true) are excluded from routes — they're handled separately by the boss farming system
+  - Project root detection pattern (`os.path.dirname` x3 from `__file__`) is consistent across QuestDB and RoutePlanner
 ---
