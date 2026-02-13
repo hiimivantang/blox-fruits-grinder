@@ -88,6 +88,18 @@ class StatAllocator:
         """Current stat allocation ratios."""
         return dict(self._ratios)
 
+    def set_ratios(self, ratios: dict[str, float]) -> None:
+        """Update stat allocation ratios at runtime.
+
+        Args:
+            ratios: Dict with keys 'defense', 'melee', 'blox_fruit' and float values.
+        """
+        for key in ("defense", "melee", "blox_fruit"):
+            val = ratios.get(key)
+            if isinstance(val, (int, float)) and val >= 0:
+                self._ratios[key] = float(val)
+        logger.info("Stat ratios updated: %s", self._ratios)
+
     def has_unspent_points(self) -> bool:
         """Check if the player has unspent stat points (from cached PlayerState)."""
         return self._player_state.unspent_points > 0

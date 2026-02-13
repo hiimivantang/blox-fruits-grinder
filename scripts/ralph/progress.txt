@@ -15,6 +15,9 @@ Started: Thu Feb 12 20:21:10 +08 2026
 - GUI uses `_GUILogHandler(logging.Handler)` to forward log records to the log feed; attaches to root logger, removes on close
 - Dashboard stats update every 2s; state indicator polls every 500ms — separate intervals for different urgencies
 - XP/hour tracks cumulative level-percent gained across level-ups; `_calculate_xp_per_hour()` handles level transitions
+- Settings save/load: read existing JSON first to preserve unrelated fields, update only managed keys, write back
+- For live runtime config changes, add setter methods to subsystems (e.g., `set_ratios()`, `set_fruit_tiers()`) rather than re-reading from disk
+- Settings config path: `_CONFIG_PATH` constant in `app.py` resolves to `config/settings.json` relative to project root
 
 ---
 
@@ -120,4 +123,32 @@ Started: Thu Feb 12 20:21:10 +08 2026
   - Log line trimming: track count and delete from "1.0" to prevent unbounded memory growth; set state="disabled" to prevent user edits, toggle to "normal" for inserts
   - `CTkScrollbar` command binds to `tk.Text.yview`; Text yscrollcommand binds to scrollbar.set — standard scrollbar wiring
   - Must remove `_GUILogHandler` from root logger in `_on_close()` to prevent errors after widget destruction
+---
+
+## 2026-02-13 - US-027
+- What was implemented
+  - Added Settings tab to `src/gui/app.py` with three sections:
+    1. Stat Allocation Ratios: three sliders (Defense, Melee, Blox Fruit) with percentage labels and a sum indicator (turns red if != 100%)
+    2. Target Level: text entry field with validation (1-2550)
+    3. Fruit Tier Preferences: multiline `tk.Text` editor, one fruit name per line ordered best-to-worst
+  - Save Settings button: validates ratios sum to 100%, writes to `config/settings.json` preserving unrelated fields, applies changes immediately to running subsystems
+  - Load Settings button: reads `config/settings.json` and populates all UI widgets
+  - Settings load automatically on startup via `_load_settings_into_ui()` called during tab construction
+  - Added `set_ratios()` to `StatAllocator` for runtime ratio updates without config file reload
+  - Added `set_fruit_tiers()` to `FruitManager` for runtime tier list updates
+  - `_apply_settings_to_grinder()` pushes saved settings to `StatAllocator.set_ratios()` immediately
+  - Window resized from 560x520 to 560x580 to accommodate Settings tab content
+  - Used `CTkScrollableFrame` inside Settings tab for overflow content
+- Files changed
+  - `src/gui/app.py` (modified — added Settings tab, save/load handlers, settings helpers)
+  - `src/core/stat_allocator.py` (modified — added `set_ratios()` method)
+  - `src/core/fruit_manager.py` (modified — added `set_fruit_tiers()` method)
+  - `prd.json` (US-027 passes: true)
+- **Learnings for future iterations:**
+  - `CTkSlider` with `number_of_steps=100` gives integer-like snap behavior; `from_=0, to=100` makes it a direct percentage slider
+  - Use `lambda val, s=stat_name:` in slider command callbacks to capture the loop variable correctly
+  - `CTkScrollableFrame` is better than a plain frame for Settings tabs with lots of content — prevents overflow clipping
+  - Settings save preserves existing config keys by reading the file first, updating only managed fields, then writing back
+  - For live settings: add setter methods to subsystems (e.g., `set_ratios()`) rather than forcing them to re-read from disk
+  - `tk.Text` inside `CTkScrollableFrame` works fine for the fruit tier editor — provides familiar text editing UX
 ---

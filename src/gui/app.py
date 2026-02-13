@@ -1,11 +1,13 @@
-"""GUI: main window with start/stop/pause controls, dashboard, and log feed."""
+"""GUI: main window with start/stop/pause controls, dashboard, log feed, and settings panel."""
 
+import json
 import logging
+import os
 import threading
 import time
 import tkinter as tk
 from tkinter import messagebox
-from typing import Optional
+from typing import Any, Optional
 
 import customtkinter as ctk
 
@@ -14,6 +16,13 @@ from src.core.grinder import Grinder
 from src.core.state_machine import BotState
 
 logger = logging.getLogger(__name__)
+
+# Path to settings file
+_CONFIG_PATH = os.path.join(
+    os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))),
+    "config",
+    "settings.json",
+)
 
 # Map BotState enum values to human-readable labels
 _STATE_LABELS: dict[BotState, str] = {
@@ -107,7 +116,7 @@ class BotGUI(ctk.CTk):
         ctk.set_default_color_theme("blue")
 
         self.title("Blox Fruits Grinder")
-        self.geometry("560x520")
+        self.geometry("560x580")
         self.resizable(False, False)
 
         # Bot subsystems
@@ -210,9 +219,11 @@ class BotGUI(ctk.CTk):
 
         self._tabview.add("Dashboard")
         self._tabview.add("Log")
+        self._tabview.add("Settings")
 
         self._build_dashboard_tab()
         self._build_log_tab()
+        self._build_settings_tab()
 
     def _build_dashboard_tab(self) -> None:
         """Build the Dashboard tab with real-time stats and level progress bar."""
@@ -326,6 +337,232 @@ class BotGUI(ctk.CTk):
             self._log_text.tag_configure(level_name, foreground=color)
 
         self._log_line_count = 0
+
+    def _build_settings_tab(self) -> None:
+        """Build the Settings tab with stat sliders, fruit tier list, and target level."""
+        tab = self._tabview.tab("Settings")
+
+        label_font = ctk.CTkFont(size=12)
+        value_font = ctk.CTkFont(size=12, weight="bold")
+
+        # Scrollable frame for all settings content
+        scroll_frame = ctk.CTkScrollableFrame(tab, fg_color="transparent")
+        scroll_frame.pack(fill="both", expand=True, padx=4, pady=4)
+
+        # ── Stat Allocation Ratios ────────────────────────────────
+        ctk.CTkLabel(
+            scroll_frame, text="Stat Allocation Ratios",
+            font=ctk.CTkFont(size=13, weight="bold"),
+        ).pack(anchor="w", pady=(4, 6))
+
+        self._stat_sliders: dict[str, ctk.CTkSlider] = {}
+        self._stat_labels: dict[str, ctk.CTkLabel] = {}
+
+        for stat_name, display_name in [
+            ("defense", "Defense"),
+            ("melee", "Melee"),
+            ("blox_fruit", "Blox Fruit"),
+        ]:
+            row = ctk.CTkFrame(scroll_frame, fg_color="transparent")
+            row.pack(fill="x", pady=2)
+
+            ctk.CTkLabel(row, text=f"{display_name}:", font=label_font, width=80, anchor="w").pack(
+                side="left",
+            )
+
+            pct_label = ctk.CTkLabel(row, text="0%", font=value_font, width=40, anchor="e")
+            pct_label.pack(side="right")
+            self._stat_labels[stat_name] = pct_label
+
+            slider = ctk.CTkSlider(
+                row, from_=0, to=100, number_of_steps=100,
+                command=lambda val, s=stat_name: self._on_stat_slider_change(s, val),
+            )
+            slider.pack(side="left", fill="x", expand=True, padx=(4, 4))
+            self._stat_sliders[stat_name] = slider
+
+        self._stat_sum_label = ctk.CTkLabel(
+            scroll_frame, text="Total: 100%", font=ctk.CTkFont(size=11),
+            text_color="#AAAAAA",
+        )
+        self._stat_sum_label.pack(anchor="w", pady=(2, 8))
+
+        # ── Target Level ──────────────────────────────────────────
+        target_frame = ctk.CTkFrame(scroll_frame, fg_color="transparent")
+        target_frame.pack(fill="x", pady=(4, 8))
+
+        ctk.CTkLabel(target_frame, text="Target Level:", font=label_font).pack(side="left")
+
+        self._target_level_entry = ctk.CTkEntry(target_frame, width=80, placeholder_text="2550")
+        self._target_level_entry.pack(side="left", padx=(8, 0))
+
+        # ── Fruit Tier Preferences ────────────────────────────────
+        ctk.CTkLabel(
+            scroll_frame, text="Fruit Tier Preferences (best to worst)",
+            font=ctk.CTkFont(size=13, weight="bold"),
+        ).pack(anchor="w", pady=(4, 4))
+
+        ctk.CTkLabel(
+            scroll_frame, text="One fruit name per line, ordered best first:",
+            font=ctk.CTkFont(size=11), text_color="#AAAAAA",
+        ).pack(anchor="w", pady=(0, 4))
+
+        self._fruit_text = tk.Text(
+            scroll_frame,
+            wrap="word",
+            bg="#1a1a1a",
+            fg="#CCCCCC",
+            font=("Courier", 11),
+            relief="flat",
+            borderwidth=1,
+            highlightthickness=1,
+            highlightbackground="#333333",
+            padx=6,
+            pady=4,
+            height=8,
+        )
+        self._fruit_text.pack(fill="x", pady=(0, 8))
+
+        # ── Save / Load Buttons ───────────────────────────────────
+        btn_frame = ctk.CTkFrame(scroll_frame, fg_color="transparent")
+        btn_frame.pack(fill="x", pady=(4, 4))
+
+        ctk.CTkButton(
+            btn_frame, text="Save Settings", width=140,
+            command=self._on_save_settings,
+            fg_color="#2FA572", hover_color="#1F7A52",
+        ).pack(side="left", padx=(0, 8))
+
+        ctk.CTkButton(
+            btn_frame, text="Load Settings", width=140,
+            command=self._on_load_settings,
+            fg_color="#3B8ED0", hover_color="#2A6FA0",
+        ).pack(side="left")
+
+        # Load initial values
+        self._load_settings_into_ui()
+
+    # ------------------------------------------------------------------
+    # Settings helpers
+    # ------------------------------------------------------------------
+
+    def _on_stat_slider_change(self, stat_name: str, value: float) -> None:
+        """Update the percentage label when a stat slider moves."""
+        pct = int(round(value))
+        self._stat_labels[stat_name].configure(text=f"{pct}%")
+        # Update total
+        total = sum(int(round(s.get())) for s in self._stat_sliders.values())
+        color = "#AAAAAA" if total == 100 else "#D04040"
+        self._stat_sum_label.configure(text=f"Total: {total}%", text_color=color)
+
+    def _load_settings_into_ui(self) -> None:
+        """Load settings from config/settings.json and populate UI widgets."""
+        try:
+            with open(_CONFIG_PATH, "r") as f:
+                config: dict[str, Any] = json.load(f)
+        except (FileNotFoundError, json.JSONDecodeError) as e:
+            logger.warning("Could not load settings: %s", e)
+            return
+
+        # Stat ratios
+        ratios = config.get("stat_ratios", {})
+        for stat_name in ("defense", "melee", "blox_fruit"):
+            val = ratios.get(stat_name, 0)
+            pct = int(round(float(val) * 100))
+            if stat_name in self._stat_sliders:
+                self._stat_sliders[stat_name].set(pct)
+                self._stat_labels[stat_name].configure(text=f"{pct}%")
+
+        # Update total label
+        total = sum(int(round(s.get())) for s in self._stat_sliders.values())
+        color = "#AAAAAA" if total == 100 else "#D04040"
+        self._stat_sum_label.configure(text=f"Total: {total}%", text_color=color)
+
+        # Target level
+        target = config.get("target_level", 2550)
+        self._target_level_entry.delete(0, "end")
+        self._target_level_entry.insert(0, str(target))
+
+        # Fruit tiers
+        tiers = config.get("fruit_tiers", [])
+        self._fruit_text.delete("1.0", "end")
+        if tiers:
+            self._fruit_text.insert("1.0", "\n".join(str(t) for t in tiers))
+
+    def _on_load_settings(self) -> None:
+        """Reload settings from disk into the UI."""
+        self._load_settings_into_ui()
+        logger.info("Settings loaded from %s", _CONFIG_PATH)
+
+    def _on_save_settings(self) -> None:
+        """Save UI settings to config/settings.json and apply immediately."""
+        # Validate stat ratios sum to 100
+        stat_pcts: dict[str, int] = {}
+        for stat_name in ("defense", "melee", "blox_fruit"):
+            stat_pcts[stat_name] = int(round(self._stat_sliders[stat_name].get()))
+
+        total = sum(stat_pcts.values())
+        if total != 100:
+            messagebox.showwarning(
+                "Invalid Ratios",
+                f"Stat ratios must sum to 100% (currently {total}%).\n"
+                "Please adjust the sliders before saving.",
+                parent=self,
+            )
+            return
+
+        # Parse target level
+        try:
+            target_level = int(self._target_level_entry.get())
+            if target_level < 1 or target_level > _MAX_LEVEL:
+                raise ValueError
+        except (ValueError, TypeError):
+            messagebox.showwarning(
+                "Invalid Target Level",
+                f"Target level must be between 1 and {_MAX_LEVEL}.",
+                parent=self,
+            )
+            return
+
+        # Parse fruit tiers
+        fruit_text = self._fruit_text.get("1.0", "end").strip()
+        fruit_tiers = [line.strip() for line in fruit_text.splitlines() if line.strip()]
+
+        # Read existing config to preserve other fields
+        try:
+            with open(_CONFIG_PATH, "r") as f:
+                config: dict[str, Any] = json.load(f)
+        except (FileNotFoundError, json.JSONDecodeError):
+            config = {}
+
+        # Update config
+        config["stat_ratios"] = {
+            "defense": stat_pcts["defense"] / 100.0,
+            "melee": stat_pcts["melee"] / 100.0,
+            "blox_fruit": stat_pcts["blox_fruit"] / 100.0,
+        }
+        config["target_level"] = target_level
+        config["fruit_tiers"] = fruit_tiers
+
+        # Write to file
+        with open(_CONFIG_PATH, "w") as f:
+            json.dump(config, f, indent=2)
+            f.write("\n")
+
+        logger.info("Settings saved to %s", _CONFIG_PATH)
+
+        # Apply immediately to live subsystems
+        self._apply_settings_to_grinder(config)
+
+    def _apply_settings_to_grinder(self, config: dict[str, Any]) -> None:
+        """Push updated settings to the grinder's subsystems immediately."""
+        g = self._grinder
+
+        # Update stat allocator ratios
+        ratios = config.get("stat_ratios", {})
+        g.stat_allocator.set_ratios(ratios)
+
+        logger.info("Settings applied to running bot subsystems")
 
     # ------------------------------------------------------------------
     # Log feed

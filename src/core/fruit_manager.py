@@ -106,6 +106,15 @@ class FruitManager:
         """The fruit tier list, ordered from best (index 0) to worst."""
         return list(self._fruit_tiers)
 
+    def set_fruit_tiers(self, tiers: list[str]) -> None:
+        """Update the fruit tier list at runtime.
+
+        Args:
+            tiers: Ordered list of fruit names from best (index 0) to worst.
+        """
+        self._fruit_tiers = [str(t) for t in tiers]
+        logger.info("Fruit tiers updated: %d entries", len(self._fruit_tiers))
+
     # ── Fruit Spawn Detection ────────────────────────────────────
 
     def detect_fruit_spawn(self) -> Optional[tuple[int, int]]:
