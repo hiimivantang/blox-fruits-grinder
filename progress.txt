@@ -44,6 +44,9 @@
 - Boss detection: template matching first (boss_spawn, boss_notification, boss_icon), then OCR on notification region (600, 30, 720x60 @1920x1080)
 - Boss identification matches boss names from OCR text against config entries
 - Boss worth-farming evaluation: must be within level range, same sea, same island always worth it, different island needs 2x quest XP
+- RaidHandler in `src/combat/raid_handler.py`: detect_raid_prompt() for portals, run_raid() for wave-based combat, exit_raid() for cleanup
+- Raid detection: template matching first (raid_portal, raid_invitation, raid_prompt), then OCR on center-screen prompt region (660, 350, 600x200 @1920x1080)
+- Wave status region: top-center (660, 20, 600x60 @1920x1080); wave cleared = no enemies for 8+ seconds
 
 ---
 
@@ -282,4 +285,20 @@
   - `check_for_boss()` is throttled to 30s intervals to avoid excessive OCR during normal grinding
   - BossFarmer follows the same `_load_config()` and `_scale_region()` patterns used by CombatSystem and PlayerState
   - `_find_boss_enemy` uses `# type: ignore[return]` because it returns an EnemyTarget from CombatSystem which is not imported at the type level (to avoid circular concerns) — the return type is effectively `Optional[EnemyTarget]`
+---
+
+## 2026-02-13 - US-020
+- What was implemented: Raid participation — RaidHandler class that detects raid portals, evaluates worthiness, fights through enemy waves, and exits when done
+- Files changed:
+  - Created `src/combat/raid_handler.py` — RaidHandler class with detect_raid_prompt(), is_worth_joining(), enter_raid(), run_raid(), _fight_wave(), _detect_raid_end(), _detect_wave_status(), exit_raid()
+  - Modified `prd.json` — Set US-020 passes to true
+- **Learnings for future iterations:**
+  - Raid detection uses the same dual approach as boss detection: template matching first, then OCR fallback on a specific screen region
+  - Raid prompt region is center-screen (660, 350, 600x200 @1920x1080) since portals and invitations appear in the middle
+  - Wave status is read from top-center (660, 20, 600x60 @1920x1080) where Blox Fruits displays wave progress
+  - Wave cleared detection uses a "no enemies for N seconds" heuristic (8s threshold) since there's no consistent wave-clear notification in all raid types
+  - RaidHandler reuses CombatSystem for all combat (find_enemy, target_enemy, combat_rotation, death/heal/aggro) — keeps raid combat consistent with normal grinding
+  - exit_raid() clicks through up to 5 screens of reward/completion UI since raids often show multiple reward dialogs
+  - MIN_RAID_LEVEL = 300 is a safety check; below this level the player can't meaningfully contribute to raids
+  - `_fight_wave()` is the inner loop; `run_raid()` is the outer loop that detects wave transitions and raid end
 ---
