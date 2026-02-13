@@ -26,6 +26,9 @@
 - Unstuck routine: jump → random move → jump+move → fly+move → reset tracking state
 - NPC interaction templates: interact_prompt, dialogue_box, dialogue_option, npc_marker, quest_npc_marker, npc_icon
 - handle_dialogue() clicks through dialogue_option first (quest-specific), then dialogue_box (generic advance)
+- Quest templates: quest_tracker (tracker panel), quest_complete (completion notification)
+- Quest tracker region: top-right (1550, 200, 350x60 @1920x1080); reward region: mid-screen (700, 400, 520x80)
+- QuestManager tracks active quest + kill counts; delegates NPC interaction to Navigator
 
 ---
 
@@ -176,4 +179,19 @@
   - Dialogue handling prioritizes dialogue_option templates over generic dialogue_box to correctly click quest-specific options first
   - The interact key in Blox Fruits is 'E'; the interact_prompt template should capture the "[E] Interact" prompt that appears near NPCs
   - Unstuck routine resets _last_position and _position_unchanged_since to prevent immediate re-trigger
+---
+
+## 2026-02-13 - US-013
+- What was implemented: Quest management — accept quests from NPCs, read progress, and turn in completed quests
+- Files changed:
+  - Created `src/quests/quest_manager.py` — QuestManager class with accept_quest(), turn_in_quest(), read_quest_progress(), quest tracker detection, completion detection
+  - Modified `prd.json` — Set US-013 passes to true
+- **Learnings for future iterations:**
+  - Quest tracker UI region is top-right (1550, 200, 350x60 at 1920x1080) — shows "current / required" kill progress
+  - Quest reward/completion notification appears mid-screen (~700, 400, 520x80) and contains keywords like "xp", "reward", "complete"
+  - Quest acceptance verification uses dual detection: template matching for quest_tracker icon, fallback to OCR text presence in tracker region
+  - Quest completion detection: checks for quest_complete template, reward text OCR, and quest tracker disappearance (in that order)
+  - QuestManager reuses Navigator's walk_to_npc(), interact(), and handle_dialogue() for NPC interactions — avoids duplicating NPC logic
+  - `_parse_quest_progress()` follows same OCR artifact cleanup pattern (O→0, l→1) used in PlayerState parsers
+  - The active quest and kill counts are tracked internally; `is_quest_complete` property provides easy completion check
 ---
