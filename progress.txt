@@ -33,3 +33,16 @@
   - mss monitor index 1 = primary monitor, index 0 = "all monitors" virtual screen
   - mss.grab() accepts a dict with left/top/width/height keys for region capture
 ---
+
+## 2026-02-13 - US-003
+- What was implemented: Input automation module using pyautogui
+- Files changed:
+  - Created `src/automation/input_controller.py` — InputController class with mouse (click, move_to, drag) and keyboard (key_press, key_hold, key_combo, type_text) methods
+  - Created `scripts/test_input_controller.py` — test script that exercises all input methods
+- **Learnings for future iterations:**
+  - pyautogui.PAUSE controls global delay between calls; set to 0 for bot performance, use custom random delays instead
+  - pyautogui.FAILSAFE=True keeps the safety feature (move mouse to top-left corner to abort)
+  - pyautogui.typewrite() only works with ASCII characters; for unicode use pyautogui.write()
+  - pyautogui.hotkey(*keys) is the simplest way to do key combos like Ctrl+C
+  - On macOS, pyautogui needs accessibility permissions (System Preferences > Privacy > Accessibility)
+---
