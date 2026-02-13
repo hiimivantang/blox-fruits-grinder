@@ -14,6 +14,8 @@
 - PlayerState.update() reads HUD-only values (no menu interaction); update_stats() opens the stats menu via InputController
 - Sea detection: OCR first, then level-based fallback (First <700, Second <1500, Third 1500+)
 - Stats menu key is 'M' in Blox Fruits; needs ~0.8s wait after open for animation
+- Quest data lives in `config/quests.json` (109 entries); loaded by `QuestDB` from `src/quests/quest_db.py`
+- `QuestDB.get_best_quest(level, sea)` returns highest-level non-boss quest the player qualifies for
 
 ---
 
@@ -109,4 +111,18 @@
   - The stats menu in Blox Fruits is opened with 'M'; needs ~0.8s sleep for the open animation before screenshot
   - OCR artifact cleanup (O→0, l→1) can create false positives in text like "no" → "n0" — this is acceptable since these parsers target number-heavy regions
   - The `stats` property returns a defensive copy to prevent external mutation of internal state
+---
+
+## 2026-02-13 - US-008
+- What was implemented: Quest database configuration with comprehensive quest data for all three seas
+- Files changed:
+  - Created `config/quests.json` — 109 quests covering levels 0–2525 across First, Second, and Third Seas
+  - Created `src/quests/quest_db.py` — QuestDB class with Quest dataclass, loads from JSON, provides query methods (get_best_quest, get_quests_for_sea, get_quests_for_island, get_available_quests, get_quest_by_id)
+  - Modified `prd.json` — Set US-008 passes to true
+- **Learnings for future iterations:**
+  - Quest data: 39 First Sea quests, 28 Second Sea quests, 42 Third Sea quests — 109 total
+  - Most regular quests require 8 kills; boss quests require 1 kill; Toga Warrior is an outlier at 7 kills
+  - `get_best_quest()` excludes boss quests by default — they have spawn timers and are unreliable for continuous grinding
+  - Quest database uses simple sequential IDs (q_001 through q_109); quest_file path defaults via project root detection using `__file__`
+  - The Quest dataclass is intentionally simple (no NPC coordinates) since those are screen-position-dependent and belong in the navigation layer
 ---
