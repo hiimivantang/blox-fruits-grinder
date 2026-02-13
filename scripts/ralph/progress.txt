@@ -18,6 +18,8 @@ Started: Thu Feb 12 20:21:10 +08 2026
 - Settings save/load: read existing JSON first to preserve unrelated fields, update only managed keys, write back
 - For live runtime config changes, add setter methods to subsystems (e.g., `set_ratios()`, `set_fruit_tiers()`) rather than re-reading from disk
 - Settings config path: `_CONFIG_PATH` constant in `app.py` resolves to `config/settings.json` relative to project root
+- DynamicRouteOptimizer tracks kill rate and XP snapshots; call `on_quest_start()`, `on_kill()`, `on_quest_complete()`, and `record_xp_snapshot()` from the grinder lifecycle hooks
+- Route change reasons are logged with `RouteChangeReason` enum name for consistent log parsing
 
 ---
 
@@ -151,4 +153,33 @@ Started: Thu Feb 12 20:21:10 +08 2026
   - Settings save preserves existing config keys by reading the file first, updating only managed fields, then writing back
   - For live settings: add setter methods to subsystems (e.g., `set_ratios()`) rather than forcing them to re-read from disk
   - `tk.Text` inside `CTkScrollableFrame` works fine for the fruit tier editor — provides familiar text editing UX
+---
+
+## 2026-02-13 - US-028
+- What was implemented
+  - Created `DynamicRouteOptimizer` class in `src/quests/route_planner.py` with `RouteChangeReason` enum
+  - Tracks per-quest kill rate (`_QuestPerformance`) and XP snapshots (`_XpSnapshot`) for trend analysis
+  - `is_overcrowded()` — detects low kill rate (< 50% of baseline 6 kills/min) suggesting other players competing for spawns
+  - `is_xp_rate_low()` — compares observed XP/hour against expected rate; triggers at < 60% of expected
+  - `should_switch_to_boss()` — evaluates if a boss provides ≥1.5× the current quest's XP/hour
+  - `should_switch_to_raid()` — always recommends joining raids when available (high-XP events)
+  - `evaluate()` — combined check returning `RouteChangeReason` (OVERCROWDED or LOW_XP_RATE)
+  - `mark_quest_skipped()` / `is_quest_skipped()` — prevents re-selecting the same underperforming quest
+  - Quest lifecycle hooks: `on_quest_start()`, `on_kill()`, `on_quest_complete()`
+  - Integrated into `Grinder`: `_IdleHandler` checks for boss/raid and evaluates route; `_CombatHandler` checks overcrowding mid-combat; `_QuestTurnInHandler` records XP snapshots
+  - Grinder now accepts `DynamicRouteOptimizer`, `BossFarmer`, and `RaidHandler` as constructor args
+  - `_IdleHandler._select_quest_with_fallback()` iterates QuestDB alternatives when the primary quest is skipped
+  - All route changes logged with reason (OVERCROWDED, LOW_XP_RATE, BOSS_AVAILABLE, RAID_AVAILABLE)
+- Files changed
+  - `src/quests/route_planner.py` (modified — added DynamicRouteOptimizer, RouteChangeReason, _QuestPerformance, _XpSnapshot)
+  - `src/core/grinder.py` (modified — integrated DynamicRouteOptimizer, BossFarmer, RaidHandler into handlers and constructor)
+  - `prd.json` (US-028 passes: true)
+- **Learnings for future iterations:**
+  - `DynamicRouteOptimizer` is decoupled from quest selection — it provides signals (overcrowded, low XP) and the Grinder/QuestManager acts on them
+  - Kill rate is measured in kills/minute; baseline of 6/min is conservative — most quest areas support 8-12 at appropriate level
+  - The skip-list (`_skipped_quest_ids`) is cleared on `on_quest_complete()` so previously skipped quests get reconsidered each cycle
+  - `_select_quest_with_fallback()` iterates `get_available_quests()` in reverse (highest level first) to find the best non-skipped alternative
+  - XP snapshot rate calculation uses "level-percent" as the unit (100% = one full level), same as the GUI dashboard
+  - Boss/raid checks happen in IDLE before quest selection; they run inline (farm_boss/run_raid block) then return to IDLE
+  - Mid-combat route changes (overcrowded/low XP) abandon the current quest and return to IDLE for re-selection
 ---

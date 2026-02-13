@@ -5,7 +5,9 @@ import time
 from typing import Optional
 
 from src.automation.input_controller import InputController
+from src.combat.boss_farmer import BossFarmer
 from src.combat.combat_system import CombatSystem
+from src.combat.raid_handler import RaidHandler
 from src.core.player_state import PlayerState
 from src.core.reconnect import Reconnector
 from src.core.stat_allocator import StatAllocator
@@ -14,7 +16,11 @@ from src.navigation.navigator import Navigator
 from src.navigation.sea_transition import SeaTransition
 from src.quests.quest_db import Quest, QuestDB
 from src.quests.quest_manager import QuestManager
-from src.quests.route_planner import RoutePlanner
+from src.quests.route_planner import (
+    DynamicRouteOptimizer,
+    RouteChangeReason,
+    RoutePlanner,
+)
 from src.vision.screen_capture import ScreenCapture
 from src.vision.template_matcher import TemplateMatcher
 
@@ -31,7 +37,11 @@ LOOP_TICK_DELAY = 0.1
 
 
 class _IdleHandler(StateHandler):
-    """IDLE state: selects the best quest and transitions to travel or quest accept."""
+    """IDLE state: selects the best quest and transitions to travel or quest accept.
+
+    Also evaluates dynamic route adjustments: checks for overcrowding, low
+    XP/hour, boss spawns, and raid opportunities before committing to a quest.
+    """
 
     def __init__(self, grinder: "Grinder") -> None:
         self._grinder = grinder
@@ -49,6 +59,11 @@ class _IdleHandler(StateHandler):
         # Refresh player state
         g.player_state.update()
 
+        # Record XP snapshot for the dynamic optimizer
+        g.route_optimizer.record_xp_snapshot(
+            g.player_state.level, g.player_state.xp_percent,
+        )
+
         # Check if a sea transition is needed
         if g.sea_transition.should_transition(g.player_state.level, g.player_state.sea):
             logger.info(
@@ -57,18 +72,59 @@ class _IdleHandler(StateHandler):
             )
             return BotState.SEA_TRANSITION
 
+        # ── Check for boss spawns ───────────────────────────────────
+        boss = g.boss_farmer.check_for_boss()
+        if boss is not None:
+            current_quest_xp = (
+                g.quest_manager.active_quest.xp_reward
+                if g.quest_manager.active_quest else 0
+            )
+            if g.boss_farmer.is_worth_farming(
+                boss,
+                g.player_state.level,
+                g.player_state.sea,
+                g.player_state.island,
+                current_quest_xp,
+            ) and g.route_optimizer.should_switch_to_boss(boss.xp_reward):
+                logger.info(
+                    "Route change: switching to boss %s (reason: %s)",
+                    boss.name, RouteChangeReason.BOSS_AVAILABLE.name,
+                )
+                g.boss_farmer.farm_boss(boss)
+                return None  # Re-enter IDLE after boss
+
+        # ── Check for raid opportunities ────────────────────────────
+        if g.raid_handler.detect_raid_prompt():
+            if g.raid_handler.is_worth_joining(g.player_state.level):
+                if g.route_optimizer.should_switch_to_raid():
+                    logger.info(
+                        "Route change: joining raid (reason: %s)",
+                        RouteChangeReason.RAID_AVAILABLE.name,
+                    )
+                    if g.raid_handler.enter_raid():
+                        g.raid_handler.run_raid()
+                        g.raid_handler.exit_raid()
+                    return None  # Re-enter IDLE after raid
+
         # Check if we already have an active quest
         if g.quest_manager.active_quest is not None:
             # Already have a quest — go fight
             logger.info("Active quest found: %s — moving to combat", g.quest_manager.active_quest.name)
             return BotState.COMBAT
 
-        # Select best quest
-        quest = g.quest_manager.select_best_quest(
-            g.player_state.level,
-            g.player_state.sea,
-            g.player_state.island,
-        )
+        # ── Dynamic route evaluation ────────────────────────────────
+        # If the optimizer flags a problem, skip the problematic quest
+        change_reason = g.route_optimizer.evaluate()
+        if change_reason is not None and g._selected_quest is not None:
+            logger.info(
+                "Route change: skipping quest %s (reason: %s)",
+                g._selected_quest.id, change_reason.name,
+            )
+            g.route_optimizer.mark_quest_skipped(g._selected_quest.id)
+            g._selected_quest = None
+
+        # Select best quest (skip any that the optimizer flagged)
+        quest = self._select_quest_with_fallback(g)
         if quest is None:
             logger.warning("No suitable quest found for level %d — staying idle", g.player_state.level)
             time.sleep(2.0)
@@ -77,10 +133,47 @@ class _IdleHandler(StateHandler):
         g._selected_quest = quest
         logger.info("Selected quest: %s on %s", quest.name, quest.island)
 
+        # Notify the optimizer about the new quest
+        g.route_optimizer.on_quest_start(
+            quest.id, quest.kill_count, quest.xp_reward,
+        )
+
         # Do we need to travel to a different island?
         if quest.island.lower() != g.player_state.island.lower():
             return BotState.TRAVELING
         return BotState.QUEST_ACCEPT
+
+    def _select_quest_with_fallback(self, g: "Grinder") -> Optional[Quest]:
+        """Select a quest, skipping any the optimizer has flagged.
+
+        First tries the normal ``select_best_quest`` path.  If that quest
+        has been skipped, iterates through alternatives from ``QuestDB``.
+        """
+        # Primary selection
+        quest = g.quest_manager.select_best_quest(
+            g.player_state.level,
+            g.player_state.sea,
+            g.player_state.island,
+        )
+        if quest is not None and not g.route_optimizer.is_quest_skipped(quest.id):
+            return quest
+
+        # Fallback: iterate available quests and pick the first non-skipped one
+        available = g.quest_manager._quest_db.get_available_quests(
+            g.player_state.level, g.player_state.sea,
+        )
+        for candidate in reversed(available):  # highest level first
+            if candidate.is_boss:
+                continue
+            if g.route_optimizer.is_quest_skipped(candidate.id):
+                continue
+            logger.info(
+                "Route change: falling back to alternative quest %s on %s",
+                candidate.name, candidate.island,
+            )
+            return candidate
+
+        return None
 
     def exit(self) -> None:
         pass
@@ -152,7 +245,11 @@ class _QuestAcceptHandler(StateHandler):
 
 
 class _CombatHandler(StateHandler):
-    """COMBAT state: fight mobs until quest kill count is met."""
+    """COMBAT state: fight mobs until quest kill count is met.
+
+    Notifies the DynamicRouteOptimizer on each kill and periodically checks
+    whether the area is overcrowded, returning to IDLE to re-select if so.
+    """
 
     def __init__(self, grinder: "Grinder") -> None:
         self._grinder = grinder
@@ -179,6 +276,19 @@ class _CombatHandler(StateHandler):
             logger.info("Quest kill count met (%d/%d) — turning in", current, required)
             return BotState.QUEST_TURNIN
 
+        # ── Dynamic route check: overcrowded / low XP rate ──────────
+        change_reason = g.route_optimizer.evaluate()
+        if change_reason is not None:
+            active = g.quest_manager.active_quest
+            if active is not None:
+                logger.info(
+                    "Route change mid-combat: abandoning quest %s (reason: %s)",
+                    active.name, change_reason.name,
+                )
+                g.route_optimizer.mark_quest_skipped(active.id)
+            # Return to IDLE so quest selection can pick an alternative
+            return BotState.IDLE
+
         # Run one combat rotation cycle
         enemy = g.combat_system.find_enemy()
         if enemy is None:
@@ -198,6 +308,7 @@ class _CombatHandler(StateHandler):
         if g.combat_system.is_enemy_dead(enemy):
             logger.info("Enemy killed")
             g._total_kills += 1
+            g.route_optimizer.on_kill()
 
         return None
 
@@ -224,6 +335,11 @@ class _QuestTurnInHandler(StateHandler):
             g._quests_completed += 1
             g._log_iteration_stats()
             logger.info("Quest turned in — total quests completed: %d", g._quests_completed)
+            # Notify optimizer so skip-list is cleared for next cycle
+            g.route_optimizer.on_quest_complete()
+            g.route_optimizer.record_xp_snapshot(
+                g.player_state.level, g.player_state.xp_percent,
+            )
             # Check for stat allocation opportunity
             if g.player_state.unspent_points > 0:
                 return BotState.STAT_ALLOCATE
@@ -340,8 +456,9 @@ class _DisconnectedHandler(StateHandler):
 class Grinder:
     """Orchestrates the full grinding loop: pick quest, travel, fight, turn in, repeat.
 
-    Integrates PlayerState, QuestManager, Navigator, CombatSystem, and
-    BotStateMachine to automate the leveling journey.
+    Integrates PlayerState, QuestManager, Navigator, CombatSystem,
+    BotStateMachine, DynamicRouteOptimizer, BossFarmer, and RaidHandler
+    to automate the leveling journey with adaptive route adjustments.
     """
 
     def __init__(
@@ -358,6 +475,9 @@ class Grinder:
         stat_allocator: Optional[StatAllocator] = None,
         sea_transition: Optional[SeaTransition] = None,
         reconnector: Optional[Reconnector] = None,
+        route_optimizer: Optional[DynamicRouteOptimizer] = None,
+        boss_farmer: Optional[BossFarmer] = None,
+        raid_handler: Optional[RaidHandler] = None,
     ) -> None:
         """Initialize the grinder with all required subsystems.
 
@@ -409,6 +529,24 @@ class Grinder:
             input_controller=self._input,
             template_matcher=self._matcher,
             player_state=self.player_state,
+        )
+
+        # Dynamic route optimization
+        self.route_optimizer = route_optimizer or DynamicRouteOptimizer()
+        self.boss_farmer = boss_farmer or BossFarmer(
+            combat_system=self.combat_system,
+            navigator=self.navigator,
+            player_state=self.player_state,
+            screen_capture=self._screen,
+            template_matcher=self._matcher,
+            input_controller=self._input,
+        )
+        self.raid_handler = raid_handler or RaidHandler(
+            combat_system=self.combat_system,
+            player_state=self.player_state,
+            screen_capture=self._screen,
+            template_matcher=self._matcher,
+            input_controller=self._input,
         )
 
         # State machine
