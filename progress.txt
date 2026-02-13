@@ -11,6 +11,9 @@
 - PlayerState uses dual detection: OCR for text values, HSV color + column scanning for bar fill percentages
 - UI region coordinates are defined at 1920x1080 base resolution and auto-scaled to actual monitor size
 - Health bar fill: green in HSV range [35-85, 80-255, 80-255]; XP bar: blue/cyan [90-130, 80-255, 80-255]
+- PlayerState.update() reads HUD-only values (no menu interaction); update_stats() opens the stats menu via InputController
+- Sea detection: OCR first, then level-based fallback (First <700, Second <1500, Third 1500+)
+- Stats menu key is 'M' in Blox Fruits; needs ~0.8s wait after open for animation
 
 ---
 
@@ -92,4 +95,18 @@
   - UI region coordinates (DEFAULT_REGIONS) are at 1920x1080 base; `_scale_region()` adapts to actual monitor
   - Level validation bounds (1-2550) prevent garbage OCR reads from corrupting state
   - When max_hp is unknown and OCR fails, falling back to percentage-as-integer (hp=fill*100, max_hp=100) preserves the HP ratio for decision-making
+---
+
+## 2026-02-13 - US-007
+- What was implemented: Extended PlayerState with sea, island, stats, unspent points, and equipped fruit detection
+- Files changed:
+  - Modified `src/core/player_state.py` — Added sea/island/stats/unspent_points/equipped_fruit properties, _update_sea(), _update_island(), _update_equipped_fruit(), _update_stat_values(), _update_unspent_points(), update_stats() method, new UI regions in DEFAULT_REGIONS
+  - Created `scripts/test_player_state_extended.py` — Test script covering sea text parsing, sea-from-level inference, unspent points parsing, and property defaults
+  - Modified `prd.json` — Set US-007 passes to true
+- **Learnings for future iterations:**
+  - update() only reads HUD (no menu interaction); update_stats() is separate because it opens/closes the stats menu via InputController — keeps update() fast and non-invasive
+  - Sea detection uses dual approach: OCR text matching first ("first", "1st", "sea 1"), falls back to level-based inference
+  - The stats menu in Blox Fruits is opened with 'M'; needs ~0.8s sleep for the open animation before screenshot
+  - OCR artifact cleanup (O→0, l→1) can create false positives in text like "no" → "n0" — this is acceptable since these parsers target number-heavy regions
+  - The `stats` property returns a defensive copy to prevent external mutation of internal state
 ---
