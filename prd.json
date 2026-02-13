@@ -1,0 +1,484 @@
+{
+  "project": "Blox Fruits Max Level Grinder Bot",
+  "branchName": "ralph/blox-fruits-grinder",
+  "description": "External Python macro bot that automates the entire Blox Fruits leveling journey (1-2550) across all three seas using screen reading and input automation",
+  "userStories": [
+    {
+      "id": "US-001",
+      "title": "Project scaffolding and dependency setup",
+      "description": "As a developer, I need the Python project structure and all dependencies installed so development can begin.",
+      "acceptanceCriteria": [
+        "Create project folder structure: src/, src/core/, src/vision/, src/automation/, src/combat/, src/navigation/, src/quests/, src/gui/, config/, logs/, assets/templates/",
+        "Create requirements.txt with: opencv-python, mss, pyautogui, easyocr, numpy, Pillow, customtkinter",
+        "Create a virtual environment and install all dependencies successfully",
+        "Create main.py entry point with argument parsing (--headless, --config flags)",
+        "Create src/__init__.py and all sub-package __init__.py files",
+        "Create config/settings.json with default config structure (stat_ratios, fruit_tiers, combat, resolution)",
+        "Typecheck passes"
+      ],
+      "priority": 1,
+      "passes": true,
+      "notes": ""
+    },
+    {
+      "id": "US-002",
+      "title": "Screen capture module",
+      "description": "As a developer, I need a module that captures screenshots of the Roblox window so the bot can read the game state.",
+      "acceptanceCriteria": [
+        "Create src/vision/screen_capture.py with a ScreenCapture class",
+        "Captures full screen or a specific region using mss at minimum 5 FPS",
+        "Returns screenshots as numpy arrays (BGR format for OpenCV compatibility)",
+        "Provides capture_region(x, y, w, h) method for targeted screen areas",
+        "Provides capture_full() method for full Roblox window capture",
+        "Includes a simple test script that saves a screenshot to verify capture works",
+        "Typecheck passes"
+      ],
+      "priority": 2,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-003",
+      "title": "Input automation module",
+      "description": "As a developer, I need a module that sends mouse and keyboard inputs to the Roblox client so the bot can control the character.",
+      "acceptanceCriteria": [
+        "Create src/automation/input_controller.py with an InputController class",
+        "Provides click(x, y), move_to(x, y), and drag(x1, y1, x2, y2) mouse methods",
+        "Provides key_press(key), key_hold(key, duration), and key_combo(keys) keyboard methods",
+        "Provides type_text(text) for typing strings into chat or search fields",
+        "All inputs include configurable small random delays (50-150ms) to appear human-like",
+        "Includes a test script that moves the mouse and presses a key to verify input works",
+        "Typecheck passes"
+      ],
+      "priority": 3,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-004",
+      "title": "Template matching module",
+      "description": "As a developer, I need image template matching so the bot can detect UI elements like buttons, icons, health bars, and NPC markers on screen.",
+      "acceptanceCriteria": [
+        "Create src/vision/template_matcher.py with a TemplateMatcher class",
+        "Loads template images from assets/templates/ directory",
+        "find(template_name, screenshot, threshold=0.8) returns (x, y, confidence) or None",
+        "find_all(template_name, screenshot, threshold=0.8) returns list of all matches",
+        "wait_for(template_name, timeout=10) repeatedly captures screen until template found or timeout",
+        "Supports multiple resolution scaling (template images created at 1920x1080)",
+        "Typecheck passes"
+      ],
+      "priority": 4,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-005",
+      "title": "OCR text reading module",
+      "description": "As a developer, I need OCR to read on-screen text (level numbers, quest descriptions, stat values) from the game UI.",
+      "acceptanceCriteria": [
+        "Create src/vision/ocr_reader.py with an OCRReader class",
+        "Initializes EasyOCR reader with English language on first use",
+        "read_text(region) captures a screen region and returns recognized text string",
+        "read_number(region) captures a region and returns parsed integer (for levels, HP, stat values)",
+        "Includes image preprocessing (grayscale, threshold, contrast) to improve OCR accuracy on game text",
+        "Provides read_text_from_image(numpy_array) for reading from an already-captured image",
+        "Typecheck passes"
+      ],
+      "priority": 5,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-006",
+      "title": "Player state detection: level, HP, and XP",
+      "description": "As the bot, I need to read the player's current level, HP, and XP from the game UI so I can make grinding decisions.",
+      "acceptanceCriteria": [
+        "Create src/core/player_state.py with a PlayerState class that holds all player data",
+        "Detects current player level by OCR reading the level number from its fixed UI position",
+        "Detects current HP and max HP from the health bar region (OCR or pixel color analysis)",
+        "Detects current XP progress toward next level (XP bar fill percentage)",
+        "update() method refreshes all values from a fresh screenshot",
+        "Values accessible as properties: player.level, player.hp, player.max_hp, player.xp_percent",
+        "Typecheck passes"
+      ],
+      "priority": 6,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-007",
+      "title": "Player state detection: sea, location, and stats",
+      "description": "As the bot, I need to detect which sea I'm in, my current island, and my stat point distribution.",
+      "acceptanceCriteria": [
+        "Extend PlayerState to detect current sea (First/Second/Third) from UI indicators or map context",
+        "Detect current island/zone name from the location text on screen",
+        "Read stat point values (Melee, Defense, Sword, Gun, Blox Fruit) by opening the stats menu and using OCR",
+        "Detect number of unspent stat points available",
+        "Detect currently equipped Devil Fruit name (from inventory or UI indicator)",
+        "Properties: player.sea, player.island, player.stats (dict), player.unspent_points, player.equipped_fruit",
+        "Typecheck passes"
+      ],
+      "priority": 7,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-008",
+      "title": "Quest database configuration",
+      "description": "As a developer, I need a comprehensive quest database so the bot knows all available quests, their level ranges, NPC locations, and XP rewards.",
+      "acceptanceCriteria": [
+        "Create config/quests.json with quest entries for all three seas",
+        "Each quest entry has: id, name, sea, island, npc_name, npc_location (x,y), level_required, mob_target, mob_location (x,y), kill_count, xp_reward",
+        "First Sea quests cover levels 1-700 (all major quest NPCs)",
+        "Second Sea quests cover levels 700-1500 (all major quest NPCs)",
+        "Third Sea quests cover levels 1500-2550 (all major quest NPCs)",
+        "Create src/quests/quest_db.py with QuestDB class that loads and queries the quest database",
+        "QuestDB.get_best_quest(level, sea) returns the optimal quest for a given level",
+        "Typecheck passes"
+      ],
+      "priority": 8,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-009",
+      "title": "Leveling route configuration",
+      "description": "As a developer, I need a predefined leveling route config so the bot follows the most efficient path to max level.",
+      "acceptanceCriteria": [
+        "Create config/leveling_routes.json with optimal route per level bracket",
+        "Each route entry has: level_min, level_max, sea, island, quest_id, notes",
+        "Routes cover the full 1-2550 range with no gaps",
+        "Create src/quests/route_planner.py with RoutePlanner class",
+        "RoutePlanner.get_current_route(level) returns the recommended quest/island for the given level",
+        "Route file is human-editable so users can customize their preferred grinding spots",
+        "Typecheck passes"
+      ],
+      "priority": 9,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-010",
+      "title": "Bot state machine core",
+      "description": "As a developer, I need a finite state machine to orchestrate the bot's behavior across different states (idle, traveling, questing, combat, etc.).",
+      "acceptanceCriteria": [
+        "Create src/core/state_machine.py with a BotStateMachine class",
+        "Define states: IDLE, TRAVELING, QUEST_ACCEPT, COMBAT, QUEST_TURNIN, STAT_ALLOCATE, DEAD, DISCONNECTED, SEA_TRANSITION",
+        "Each state has an enter(), update(), and exit() method",
+        "State transitions are driven by conditions (e.g., COMBAT -> QUEST_TURNIN when kill count met)",
+        "Provides a tick() method that runs the current state's update loop",
+        "Logs all state transitions with timestamps",
+        "Typecheck passes"
+      ],
+      "priority": 10,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-011",
+      "title": "Navigation: movement and map teleport",
+      "description": "As the bot, I need to move the character using WASD and use the in-game map to teleport between islands.",
+      "acceptanceCriteria": [
+        "Create src/navigation/navigator.py with a Navigator class",
+        "move_to_direction(direction, duration) moves the character using WASD keys",
+        "open_map() opens the in-game map menu using the correct key",
+        "teleport_to_island(island_name) selects an island on the map and teleports",
+        "wait_for_load() detects loading screen and waits until the new island is loaded",
+        "fly() activates flying if available for faster travel within an island",
+        "Typecheck passes"
+      ],
+      "priority": 11,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-012",
+      "title": "Navigation: NPC interaction and unstuck detection",
+      "description": "As the bot, I need to walk to specific NPCs, interact with them, and detect when I'm stuck.",
+      "acceptanceCriteria": [
+        "Add walk_to_npc(npc_location) to Navigator that moves toward a screen position or coordinate",
+        "Add interact() that presses the interact key (E) when near an NPC",
+        "Add is_stuck() detection: if player position hasn't changed for 5+ seconds while moving, return true",
+        "Add unstuck() routine: jump, change direction, try flying to escape stuck positions",
+        "Navigate to NPC markers visible on screen using template matching",
+        "Handles NPC dialogue by detecting dialogue boxes and clicking through options",
+        "Typecheck passes"
+      ],
+      "priority": 12,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-013",
+      "title": "Quest management: accept and turn-in",
+      "description": "As the bot, I need to interact with quest NPCs to accept quests and turn them in when complete.",
+      "acceptanceCriteria": [
+        "Create src/quests/quest_manager.py with a QuestManager class",
+        "accept_quest(quest) navigates to quest NPC, interacts, and accepts the quest through dialogue",
+        "Detects quest accepted confirmation on screen (quest tracker appears)",
+        "Reads quest progress (current kills / required kills) from the quest tracker UI",
+        "turn_in_quest() navigates back to quest NPC and completes the turn-in dialogue",
+        "Detects quest completion (XP reward notification or quest tracker disappearing)",
+        "Typecheck passes"
+      ],
+      "priority": 13,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-014",
+      "title": "Quest selection: optimal quest picker",
+      "description": "As the bot, I need to pick the best quest for my level that maximizes XP/hour considering travel time.",
+      "acceptanceCriteria": [
+        "Add select_best_quest(level, sea, current_island) to QuestManager",
+        "Uses RoutePlanner first; falls back to QuestDB.get_best_quest if no route entry exists",
+        "Considers travel time: prefers quests on the current island at similar XP over far-away quests",
+        "Skips quests that are too far below current level (diminishing XP returns)",
+        "Returns the selected Quest object with all info needed to accept and complete it",
+        "Typecheck passes"
+      ],
+      "priority": 14,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-015",
+      "title": "Combat: basic attack loop",
+      "description": "As the bot, I need to target enemies and execute basic attack combos to kill quest mobs.",
+      "acceptanceCriteria": [
+        "Create src/combat/combat_system.py with a CombatSystem class",
+        "find_enemy() detects nearby enemies using template matching or health bar detection above mobs",
+        "target_enemy(enemy_pos) moves camera/character to face the enemy",
+        "basic_attack() executes click-based attack combos with proper timing",
+        "is_enemy_dead() detects when the targeted enemy has been killed (health bar gone or loot drop)",
+        "combat_loop() continuously finds, targets, and attacks enemies until quest kill count is met",
+        "Typecheck passes"
+      ],
+      "priority": 15,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-016",
+      "title": "Combat: fruit abilities, death handling, and healing",
+      "description": "As the bot, I need to use Blox Fruit abilities in combat, handle dying, and heal when low HP.",
+      "acceptanceCriteria": [
+        "Add use_ability(slot) that presses ability keys (Z, X, C, V, F) with cooldown tracking",
+        "Add combat_rotation() that weaves basic attacks with abilities based on cooldowns",
+        "Detect player death (death screen or respawn prompt) and handle respawn",
+        "After respawn, navigate back to the quest mob area and resume combat",
+        "Detect low HP (below configurable threshold, default 30%) and retreat or eat food to heal",
+        "Handle enemy aggro: if too many enemies attacking, reposition to pull fewer mobs",
+        "Typecheck passes"
+      ],
+      "priority": 16,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-017",
+      "title": "Core grinding loop",
+      "description": "As a user, I want the bot to run a continuous grinding loop: pick quest, travel, fight, turn in, repeat.",
+      "acceptanceCriteria": [
+        "Create src/core/grinder.py with a Grinder class that orchestrates the full loop",
+        "Loop: select_best_quest -> navigate to NPC -> accept_quest -> navigate to mobs -> combat_loop -> navigate to NPC -> turn_in -> repeat",
+        "Integrates PlayerState, QuestManager, Navigator, CombatSystem, and BotStateMachine",
+        "State machine drives transitions between phases",
+        "Handles edge cases: quest NPC not found (retry), mob area empty (wait), already have active quest (skip accept)",
+        "Logs XP gained, quests completed, and kills per loop iteration",
+        "Typecheck passes"
+      ],
+      "priority": 17,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-018",
+      "title": "Stat point allocation",
+      "description": "As a user, I want the bot to automatically allocate stat points with priority: Defense 40%, Melee 30%, Blox Fruit 30%.",
+      "acceptanceCriteria": [
+        "Create src/core/stat_allocator.py with a StatAllocator class",
+        "Checks for unspent stat points periodically (after each quest turn-in)",
+        "Opens the stat menu, reads current stats, calculates how many points to put in each stat based on configured ratios",
+        "Default ratios: Defense 40%, Melee 30%, Blox Fruit 30% (loaded from config/settings.json)",
+        "Clicks the + button the correct number of times for each stat",
+        "Closes the stat menu after allocation and verifies points were spent",
+        "Typecheck passes"
+      ],
+      "priority": 18,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-019",
+      "title": "Boss farming",
+      "description": "As a user, I want the bot to detect boss spawns and farm them for bonus XP when level-appropriate.",
+      "acceptanceCriteria": [
+        "Create src/combat/boss_farmer.py with a BossFarmer class",
+        "Detects boss spawn notifications on screen via template matching or OCR",
+        "Maintains a config of bosses with level ranges and locations (config/bosses.json)",
+        "Evaluates if the boss is worth farming (within level range, not too far from current location)",
+        "Navigates to boss, engages combat using ability rotation with dodge/reposition behavior",
+        "Returns to normal quest grinding after boss defeated or despawned (timeout)",
+        "Typecheck passes"
+      ],
+      "priority": 19,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-020",
+      "title": "Raid participation",
+      "description": "As a user, I want the bot to join raids when available for bonus XP and rewards.",
+      "acceptanceCriteria": [
+        "Create src/combat/raid_handler.py with a RaidHandler class",
+        "Detects raid portal or raid invitation prompts on screen",
+        "Evaluates if the raid is worthwhile based on current level (skip if too low)",
+        "Enters raid, fights through enemy waves using combat system",
+        "Detects wave completion and raid end screens",
+        "Exits raid after completion and transitions state machine back to normal grinding",
+        "Typecheck passes"
+      ],
+      "priority": 20,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-021",
+      "title": "Fruit collection and management",
+      "description": "As a user, I want the bot to pick up Devil Fruits found on the ground and equip higher-tier ones.",
+      "acceptanceCriteria": [
+        "Create src/core/fruit_manager.py with a FruitManager class",
+        "Detects Devil Fruit spawns on the ground via template matching (distinct glow/shape)",
+        "Walks to fruit and picks it up (interact key)",
+        "Loads fruit tier list from config/settings.json (ranked list of fruit names)",
+        "Compares found fruit to currently equipped fruit using the tier list",
+        "Equips the new fruit if it ranks higher (opens inventory, clicks equip)",
+        "Typecheck passes"
+      ],
+      "priority": 21,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-022",
+      "title": "Sea transitions",
+      "description": "As a user, I want the bot to transition between seas automatically at the correct levels.",
+      "acceptanceCriteria": [
+        "Create src/navigation/sea_transition.py with a SeaTransition class",
+        "Triggers First Sea -> Second Sea transition when player reaches level 700",
+        "Triggers Second Sea -> Third Sea transition when player reaches level 1500",
+        "Navigates to the correct transition NPC (e.g., Military Detective) and completes the dialogue",
+        "Handles loading screens, cutscenes, and any prerequisite checks",
+        "After transition, updates PlayerState.sea and resumes grinding with the new sea's quests",
+        "Typecheck passes"
+      ],
+      "priority": 22,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-023",
+      "title": "Anti-AFK and popup handling",
+      "description": "As a user, I want the bot to prevent AFK kicks and handle unexpected popups so grinding is uninterrupted.",
+      "acceptanceCriteria": [
+        "Create src/core/anti_afk.py with an AntiAFK class",
+        "Sends periodic anti-AFK inputs (camera wiggle, small jump) every 60 seconds during idle moments",
+        "Detects common popups: Roblox premium prompts, game pass ads, chat messages, gift popups",
+        "Closes detected popups by clicking X or pressing Escape",
+        "Runs on a background thread so it doesn't interrupt the main bot loop",
+        "Logs each anti-AFK action and popup dismissal",
+        "Typecheck passes"
+      ],
+      "priority": 23,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-024",
+      "title": "Disconnect detection and auto-reconnect",
+      "description": "As a user, I want the bot to detect disconnects and automatically rejoin the game.",
+      "acceptanceCriteria": [
+        "Create src/core/reconnect.py with a Reconnector class",
+        "Detects disconnect screen (kicked, connection lost, error code) via template matching",
+        "Detects Roblox client crash (window disappeared)",
+        "Clicks Reconnect/Rejoin button if available on the disconnect screen",
+        "If Roblox crashed, relaunches the client and rejoins Blox Fruits",
+        "After reconnect, triggers PlayerState.update() to re-detect level, sea, and location, then resumes grinding",
+        "Typecheck passes"
+      ],
+      "priority": 24,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-025",
+      "title": "GUI: main window with start/stop controls",
+      "description": "As a user, I want a desktop GUI window to start, stop, and pause the bot.",
+      "acceptanceCriteria": [
+        "Create src/gui/app.py with a BotGUI class using customtkinter",
+        "Dark-themed window titled 'Blox Fruits Grinder'",
+        "Start, Stop, and Pause buttons that control the bot's grinder loop",
+        "Bot state indicator label showing current state (Idle, Grinding, Traveling, Combat, Dead, Disconnected)",
+        "Bot runs on a separate thread so GUI remains responsive",
+        "Window close prompts confirmation if bot is running",
+        "Typecheck passes"
+      ],
+      "priority": 25,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-026",
+      "title": "GUI: real-time stats display and log feed",
+      "description": "As a user, I want to see my current level, XP/hour, and a live log of bot actions in the GUI.",
+      "acceptanceCriteria": [
+        "Add Dashboard tab to BotGUI with: current level, current sea, XP/hour, estimated time to max, current quest, kill count",
+        "Level progress bar showing progress from 1 to 2550",
+        "Add Log tab with a scrolling text area showing live bot actions and events",
+        "Log entries include timestamps and are color-coded by type (info, warning, error)",
+        "Stats update every 2 seconds from PlayerState data",
+        "XP/hour calculated from XP gained over the session duration",
+        "Typecheck passes"
+      ],
+      "priority": 26,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-027",
+      "title": "GUI: settings panel and config management",
+      "description": "As a user, I want a settings panel in the GUI to configure stat ratios, fruit preferences, and combat options.",
+      "acceptanceCriteria": [
+        "Add Settings tab to BotGUI",
+        "Stat allocation ratio sliders for Defense, Melee, Blox Fruit (must sum to 100%)",
+        "Fruit tier preference list (drag-to-reorder or numbered input)",
+        "Target level input field (default 2550)",
+        "Save Settings button that writes to config/settings.json",
+        "Load Settings button that reads from config/settings.json and updates the UI",
+        "Settings take effect immediately without restarting the bot",
+        "Typecheck passes"
+      ],
+      "priority": 27,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-028",
+      "title": "Leveling route optimizer with dynamic adjustment",
+      "description": "As a user, I want the bot to dynamically adjust its grinding route based on conditions for maximum XP/hour.",
+      "acceptanceCriteria": [
+        "Extend RoutePlanner with dynamic adjustment logic",
+        "Detects overcrowded quest areas (other players farming same mobs — low mob availability/slow kill rate)",
+        "If area is overcrowded, switches to next-best quest from QuestDB for the current level",
+        "Compares current XP/hour against expected rate; if significantly lower, tries alternative quest",
+        "Considers switching to boss farming or raids when they provide better XP/hour than current quest",
+        "Logs route changes with reason (overcrowded, low XP/hour, boss available)",
+        "Typecheck passes"
+      ],
+      "priority": 28,
+      "passes": false,
+      "notes": ""
+    }
+  ]
+}

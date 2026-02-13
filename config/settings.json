@@ -1,0 +1,48 @@
+{
+  "stat_ratios": {
+    "defense": 0.40,
+    "melee": 0.30,
+    "blox_fruit": 0.30
+  },
+  "fruit_tiers": [
+    "Leopard",
+    "Dragon",
+    "Dough",
+    "Venom",
+    "Spirit",
+    "Buddha",
+    "Mammoth",
+    "T-Rex",
+    "Control",
+    "Rumble",
+    "Magma",
+    "Phoenix",
+    "Light",
+    "Flame",
+    "Ice",
+    "Dark",
+    "Sand",
+    "Smoke",
+    "Rubber",
+    "Bomb",
+    "Spike",
+    "Chop",
+    "Spring",
+    "Kilo",
+    "Spin",
+    "Rocket"
+  ],
+  "combat": {
+    "low_hp_threshold": 0.30,
+    "ability_keys": ["z", "x", "c", "v", "f"],
+    "attack_delay_ms": 150,
+    "dodge_enabled": true
+  },
+  "resolution": {
+    "width": 1920,
+    "height": 1080
+  },
+  "target_level": 2550,
+  "anti_afk_interval_seconds": 60,
+  "reconnect_attempts": 5
+}

@@ -1,0 +1,24 @@
+## Codebase Patterns
+- Use `source venv/bin/activate` before running any Python commands
+- Typecheck with: `mypy main.py src/ --ignore-missing-imports`
+- Project uses customtkinter for GUI, opencv-python + mss for screen capture, easyocr for OCR, pyautogui for input
+- Config files live in `config/` as JSON
+- All source packages under `src/` with sub-packages: core, vision, automation, combat, navigation, quests, gui
+
+---
+
+## 2026-02-13 - US-001
+- What was implemented: Project scaffolding and dependency setup
+- Files changed:
+  - Created directory structure: src/, src/core/, src/vision/, src/automation/, src/combat/, src/navigation/, src/quests/, src/gui/, config/, logs/, assets/templates/
+  - Created requirements.txt with all dependencies
+  - Created virtual environment (venv/) and installed all packages successfully
+  - Created main.py entry point with --headless and --config argument parsing
+  - Created __init__.py for src and all sub-packages
+  - Created config/settings.json with default config (stat_ratios, fruit_tiers, combat, resolution)
+  - Created .gitignore
+- **Learnings for future iterations:**
+  - mypy needs `--ignore-missing-imports` flag since third-party stubs aren't installed
+  - easyocr pulls in torch as a dependency (large install ~2GB)
+  - On macOS, pyautogui requires accessibility permissions to control mouse/keyboard
+---
