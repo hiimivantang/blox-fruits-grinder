@@ -1,8 +1,9 @@
-"""GUI: main window with start/stop/pause controls using customtkinter."""
+"""GUI: main window with start/stop/pause controls, dashboard, and log feed."""
 
 import logging
 import threading
 import time
+import tkinter as tk
 from tkinter import messagebox
 from typing import Optional
 
@@ -43,13 +44,51 @@ _STATE_COLORS: dict[BotState, str] = {
 # Poll interval for UI updates (ms)
 _UI_POLL_INTERVAL_MS = 500
 
+# Dashboard stats update interval (ms)
+_STATS_UPDATE_INTERVAL_MS = 2000
+
+# Max level in Blox Fruits
+_MAX_LEVEL = 2550
+
+# Max log lines to keep in the log feed
+_MAX_LOG_LINES = 500
+
+# Log level colors for the log feed
+_LOG_LEVEL_COLORS: dict[str, str] = {
+    "INFO": "#3B8ED0",
+    "WARNING": "#D0A03B",
+    "ERROR": "#D04040",
+    "CRITICAL": "#D04040",
+    "DEBUG": "#808080",
+}
+
+
+class _GUILogHandler(logging.Handler):
+    """Logging handler that forwards log records to the GUI log feed.
+
+    Thread-safe: uses the tkinter after() mechanism to update the UI
+    from any thread.
+    """
+
+    def __init__(self, gui: "BotGUI") -> None:
+        super().__init__()
+        self._gui = gui
+
+    def emit(self, record: logging.LogRecord) -> None:
+        try:
+            msg = self.format(record)
+            level = record.levelname
+            self._gui.after(0, self._gui._append_log, msg, level)
+        except Exception:
+            self.handleError(record)
+
 
 class BotGUI(ctk.CTk):
     """Desktop GUI for the Blox Fruits Grinder bot.
 
     Provides Start, Stop, and Pause buttons to control the grinder loop.
-    Displays current bot state and runs the bot on a separate thread so
-    the GUI remains responsive.
+    Displays current bot state, real-time stats dashboard, and a live
+    log feed. Runs the bot on a separate thread so the GUI remains responsive.
 
     Args:
         grinder: Optional pre-built Grinder instance. Created automatically if None.
@@ -68,7 +107,7 @@ class BotGUI(ctk.CTk):
         ctk.set_default_color_theme("blue")
 
         self.title("Blox Fruits Grinder")
-        self.geometry("480x280")
+        self.geometry("560x520")
         self.resizable(False, False)
 
         # Bot subsystems
@@ -79,14 +118,25 @@ class BotGUI(ctk.CTk):
         self._bot_thread: Optional[threading.Thread] = None
         self._paused = False
 
+        # XP tracking for XP/hour calculation
+        self._session_xp_gained: float = 0.0
+        self._last_level: int = 0
+        self._last_xp_pct: float = 0.0
+
         # Build the UI
         self._build_ui()
+
+        # Install log handler
+        self._log_handler = _GUILogHandler(self)
+        self._log_handler.setFormatter(logging.Formatter("%(asctime)s [%(levelname)s] %(name)s: %(message)s", datefmt="%H:%M:%S"))
+        logging.getLogger().addHandler(self._log_handler)
 
         # Intercept window close
         self.protocol("WM_DELETE_WINDOW", self._on_close)
 
         # Start polling for state updates
         self.after(_UI_POLL_INTERVAL_MS, self._poll_state)
+        self.after(_STATS_UPDATE_INTERVAL_MS, self._update_dashboard)
 
     # ------------------------------------------------------------------
     # UI construction
@@ -100,11 +150,11 @@ class BotGUI(ctk.CTk):
             text="Blox Fruits Grinder",
             font=ctk.CTkFont(size=22, weight="bold"),
         )
-        title.pack(pady=(18, 4))
+        title.pack(pady=(12, 4))
 
         # State indicator frame
         state_frame = ctk.CTkFrame(self, fg_color="transparent")
-        state_frame.pack(pady=(4, 12))
+        state_frame.pack(pady=(4, 8))
 
         ctk.CTkLabel(state_frame, text="State:", font=ctk.CTkFont(size=14)).pack(
             side="left", padx=(0, 6)
@@ -120,7 +170,7 @@ class BotGUI(ctk.CTk):
 
         # Button frame
         btn_frame = ctk.CTkFrame(self, fg_color="transparent")
-        btn_frame.pack(pady=(0, 12))
+        btn_frame.pack(pady=(0, 8))
 
         self._start_btn = ctk.CTkButton(
             btn_frame,
@@ -154,14 +204,147 @@ class BotGUI(ctk.CTk):
         )
         self._stop_btn.pack(side="left", padx=6)
 
-        # Session info
-        self._info_label = ctk.CTkLabel(
-            self,
-            text="Press Start to begin grinding.",
-            font=ctk.CTkFont(size=12),
+        # Tabview for Dashboard and Log
+        self._tabview = ctk.CTkTabview(self, width=530, height=320)
+        self._tabview.pack(padx=10, pady=(0, 10), fill="both", expand=True)
+
+        self._tabview.add("Dashboard")
+        self._tabview.add("Log")
+
+        self._build_dashboard_tab()
+        self._build_log_tab()
+
+    def _build_dashboard_tab(self) -> None:
+        """Build the Dashboard tab with real-time stats and level progress bar."""
+        tab = self._tabview.tab("Dashboard")
+
+        # Stats grid
+        stats_frame = ctk.CTkFrame(tab, fg_color="transparent")
+        stats_frame.pack(fill="x", padx=10, pady=(8, 4))
+
+        label_font = ctk.CTkFont(size=12)
+        value_font = ctk.CTkFont(size=12, weight="bold")
+
+        # Row 0: Level and Sea
+        ctk.CTkLabel(stats_frame, text="Level:", font=label_font, anchor="w").grid(
+            row=0, column=0, sticky="w", padx=(0, 6), pady=2
+        )
+        self._level_value = ctk.CTkLabel(stats_frame, text="--", font=value_font, anchor="w")
+        self._level_value.grid(row=0, column=1, sticky="w", padx=(0, 20), pady=2)
+
+        ctk.CTkLabel(stats_frame, text="Sea:", font=label_font, anchor="w").grid(
+            row=0, column=2, sticky="w", padx=(0, 6), pady=2
+        )
+        self._sea_value = ctk.CTkLabel(stats_frame, text="--", font=value_font, anchor="w")
+        self._sea_value.grid(row=0, column=3, sticky="w", pady=2)
+
+        # Row 1: XP/hour and ETA
+        ctk.CTkLabel(stats_frame, text="XP/hour:", font=label_font, anchor="w").grid(
+            row=1, column=0, sticky="w", padx=(0, 6), pady=2
+        )
+        self._xp_hr_value = ctk.CTkLabel(stats_frame, text="--", font=value_font, anchor="w")
+        self._xp_hr_value.grid(row=1, column=1, sticky="w", padx=(0, 20), pady=2)
+
+        ctk.CTkLabel(stats_frame, text="ETA to Max:", font=label_font, anchor="w").grid(
+            row=1, column=2, sticky="w", padx=(0, 6), pady=2
+        )
+        self._eta_value = ctk.CTkLabel(stats_frame, text="--", font=value_font, anchor="w")
+        self._eta_value.grid(row=1, column=3, sticky="w", pady=2)
+
+        # Row 2: Current quest and kill count
+        ctk.CTkLabel(stats_frame, text="Quest:", font=label_font, anchor="w").grid(
+            row=2, column=0, sticky="w", padx=(0, 6), pady=2
+        )
+        self._quest_value = ctk.CTkLabel(stats_frame, text="--", font=value_font, anchor="w")
+        self._quest_value.grid(row=2, column=1, sticky="w", padx=(0, 20), pady=2)
+
+        ctk.CTkLabel(stats_frame, text="Kills:", font=label_font, anchor="w").grid(
+            row=2, column=2, sticky="w", padx=(0, 6), pady=2
+        )
+        self._kills_value = ctk.CTkLabel(stats_frame, text="--", font=value_font, anchor="w")
+        self._kills_value.grid(row=2, column=3, sticky="w", pady=2)
+
+        # Row 3: Quests completed and session time
+        ctk.CTkLabel(stats_frame, text="Quests Done:", font=label_font, anchor="w").grid(
+            row=3, column=0, sticky="w", padx=(0, 6), pady=2
+        )
+        self._quests_done_value = ctk.CTkLabel(stats_frame, text="--", font=value_font, anchor="w")
+        self._quests_done_value.grid(row=3, column=1, sticky="w", padx=(0, 20), pady=2)
+
+        ctk.CTkLabel(stats_frame, text="Session:", font=label_font, anchor="w").grid(
+            row=3, column=2, sticky="w", padx=(0, 6), pady=2
+        )
+        self._session_value = ctk.CTkLabel(stats_frame, text="--", font=value_font, anchor="w")
+        self._session_value.grid(row=3, column=3, sticky="w", pady=2)
+
+        # Configure column weights for even spacing
+        stats_frame.columnconfigure(1, weight=1)
+        stats_frame.columnconfigure(3, weight=1)
+
+        # Level progress bar
+        progress_frame = ctk.CTkFrame(tab, fg_color="transparent")
+        progress_frame.pack(fill="x", padx=10, pady=(10, 4))
+
+        ctk.CTkLabel(progress_frame, text="Level Progress (1-2550):", font=label_font).pack(
+            anchor="w"
+        )
+
+        self._level_progress = ctk.CTkProgressBar(progress_frame, width=490, height=18)
+        self._level_progress.pack(fill="x", pady=(4, 2))
+        self._level_progress.set(0)
+
+        self._progress_label = ctk.CTkLabel(
+            progress_frame, text="0 / 2550  (0.0%)", font=ctk.CTkFont(size=11),
             text_color="#AAAAAA",
         )
-        self._info_label.pack(pady=(0, 8))
+        self._progress_label.pack(anchor="w")
+
+    def _build_log_tab(self) -> None:
+        """Build the Log tab with a scrolling text area for live bot actions."""
+        tab = self._tabview.tab("Log")
+
+        self._log_text = tk.Text(
+            tab,
+            wrap="word",
+            bg="#1a1a1a",
+            fg="#CCCCCC",
+            font=("Courier", 11),
+            relief="flat",
+            borderwidth=0,
+            padx=6,
+            pady=6,
+            state="disabled",
+        )
+        scrollbar = ctk.CTkScrollbar(tab, command=self._log_text.yview)
+        self._log_text.configure(yscrollcommand=scrollbar.set)
+
+        scrollbar.pack(side="right", fill="y", padx=(0, 2), pady=2)
+        self._log_text.pack(side="left", fill="both", expand=True, padx=(2, 0), pady=2)
+
+        # Configure color tags for log levels
+        for level_name, color in _LOG_LEVEL_COLORS.items():
+            self._log_text.tag_configure(level_name, foreground=color)
+
+        self._log_line_count = 0
+
+    # ------------------------------------------------------------------
+    # Log feed
+    # ------------------------------------------------------------------
+
+    def _append_log(self, message: str, level: str) -> None:
+        """Append a log message to the log text area. Called on the main thread."""
+        self._log_text.configure(state="normal")
+        tag = level if level in _LOG_LEVEL_COLORS else "INFO"
+        self._log_text.insert("end", message + "\n", tag)
+        self._log_line_count += 1
+
+        # Trim old lines if over limit
+        if self._log_line_count > _MAX_LOG_LINES:
+            self._log_text.delete("1.0", f"{self._log_line_count - _MAX_LOG_LINES}.0")
+            self._log_line_count = _MAX_LOG_LINES
+
+        self._log_text.see("end")
+        self._log_text.configure(state="disabled")
 
     # ------------------------------------------------------------------
     # Button handlers
@@ -174,6 +357,9 @@ class BotGUI(ctk.CTk):
 
         self._paused = False
         self._grinder._running = True
+        self._session_xp_gained = 0.0
+        self._last_level = 0
+        self._last_xp_pct = 0.0
 
         self._bot_thread = threading.Thread(
             target=self._run_bot,
@@ -186,7 +372,6 @@ class BotGUI(ctk.CTk):
         self._start_btn.configure(state="disabled")
         self._pause_btn.configure(state="normal", text="Pause")
         self._stop_btn.configure(state="normal")
-        self._info_label.configure(text="Bot is running...")
 
         logger.info("GUI: bot started")
 
@@ -200,11 +385,9 @@ class BotGUI(ctk.CTk):
         if self._paused:
             self._pause_btn.configure(text="Resume")
             self._state_label.configure(text="Paused", text_color="#D0A03B")
-            self._info_label.configure(text="Bot paused. Press Resume to continue.")
             logger.info("GUI: bot paused")
         else:
             self._pause_btn.configure(text="Pause")
-            self._info_label.configure(text="Bot is running...")
             logger.info("GUI: bot resumed")
 
     def _on_stop(self) -> None:
@@ -217,7 +400,6 @@ class BotGUI(ctk.CTk):
         self._pause_btn.configure(state="disabled", text="Pause")
         self._stop_btn.configure(state="disabled")
         self._state_label.configure(text="Stopped", text_color="#808080")
-        self._info_label.configure(text="Bot stopped.")
 
         logger.info("GUI: bot stopped")
 
@@ -281,6 +463,114 @@ class BotGUI(ctk.CTk):
 
         self.after(_UI_POLL_INTERVAL_MS, self._poll_state)
 
+    def _update_dashboard(self) -> None:
+        """Update the dashboard stats from the grinder's current data."""
+        if self._grinder.is_running:
+            g = self._grinder
+            ps = g.player_state
+
+            # Level and Sea
+            level = ps.level
+            sea = ps.sea
+            self._level_value.configure(text=str(level) if level > 0 else "--")
+            self._sea_value.configure(text=f"{sea} Sea" if sea else "--")
+
+            # Level progress bar
+            if level > 0:
+                progress = level / _MAX_LEVEL
+                self._level_progress.set(progress)
+                self._progress_label.configure(
+                    text=f"{level} / {_MAX_LEVEL}  ({progress * 100:.1f}%)"
+                )
+
+            # XP/hour calculation
+            elapsed = g.session_duration
+            xp_per_hour = self._calculate_xp_per_hour(level, ps.xp_percent, elapsed)
+            if xp_per_hour > 0:
+                self._xp_hr_value.configure(text=f"{xp_per_hour:.1f}%")
+                # ETA to max: levels remaining expressed in "level-percent" units
+                if level < _MAX_LEVEL:
+                    remaining_pct = (_MAX_LEVEL - level) * 100 - ps.xp_percent
+                    if remaining_pct > 0 and xp_per_hour > 0:
+                        hours_left = remaining_pct / xp_per_hour
+                        self._eta_value.configure(text=self._format_duration(hours_left * 3600))
+                    else:
+                        self._eta_value.configure(text="--")
+                else:
+                    self._eta_value.configure(text="Max!")
+            else:
+                self._xp_hr_value.configure(text="--")
+                self._eta_value.configure(text="--")
+
+            # Current quest
+            active_quest = g.quest_manager.active_quest
+            selected_quest = g._selected_quest
+            quest_name = "--"
+            if active_quest is not None:
+                quest_name = active_quest.name
+            elif selected_quest is not None:
+                quest_name = selected_quest.name
+            self._quest_value.configure(text=quest_name)
+
+            # Kill count
+            self._kills_value.configure(text=str(g.total_kills))
+
+            # Quests completed
+            self._quests_done_value.configure(text=str(g.quests_completed))
+
+            # Session time
+            self._session_value.configure(text=self._format_duration(elapsed))
+
+        self.after(_STATS_UPDATE_INTERVAL_MS, self._update_dashboard)
+
+    def _calculate_xp_per_hour(self, current_level: int, current_xp_pct: float, elapsed_seconds: float) -> float:
+        """Calculate XP gained per hour as a percentage of levels.
+
+        Tracks cumulative XP gained across level-ups. Returns XP%/hour
+        where 100% = one full level worth of XP.
+        """
+        if elapsed_seconds < 1.0 or current_level == 0:
+            return 0.0
+
+        # On first call, initialize tracking
+        if self._last_level == 0:
+            self._last_level = current_level
+            self._last_xp_pct = current_xp_pct
+            return 0.0
+
+        # Accumulate XP gained since last check
+        if current_level > self._last_level:
+            # Leveled up: add remaining XP from old level + XP in new level
+            xp_delta = (100.0 - self._last_xp_pct) + (current_level - self._last_level - 1) * 100.0 + current_xp_pct
+            self._session_xp_gained += xp_delta
+        elif current_level == self._last_level:
+            xp_delta = current_xp_pct - self._last_xp_pct
+            if xp_delta > 0:
+                self._session_xp_gained += xp_delta
+
+        self._last_level = current_level
+        self._last_xp_pct = current_xp_pct
+
+        hours = elapsed_seconds / 3600.0
+        if hours < 0.001:
+            return 0.0
+        return self._session_xp_gained / hours
+
+    @staticmethod
+    def _format_duration(seconds: float) -> str:
+        """Format seconds as a human-readable duration string."""
+        if seconds < 0:
+            return "--"
+        total = int(seconds)
+        h = total // 3600
+        m = (total % 3600) // 60
+        s = total % 60
+        if h > 0:
+            return f"{h}h {m}m"
+        if m > 0:
+            return f"{m}m {s}s"
+        return f"{s}s"
+
     # ------------------------------------------------------------------
     # Window close
     # ------------------------------------------------------------------
@@ -297,5 +587,8 @@ class BotGUI(ctk.CTk):
                 return
             self._grinder.stop()
             self._anti_afk.stop()
+
+        # Remove log handler before destroying
+        logging.getLogger().removeHandler(self._log_handler)
 
         self.destroy()
