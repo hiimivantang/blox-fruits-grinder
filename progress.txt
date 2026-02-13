@@ -45,6 +45,9 @@
 - Boss identification matches boss names from OCR text against config entries
 - Boss worth-farming evaluation: must be within level range, same sea, same island always worth it, different island needs 2x quest XP
 - RaidHandler in `src/combat/raid_handler.py`: detect_raid_prompt() for portals, run_raid() for wave-based combat, exit_raid() for cleanup
+- FruitManager in `src/core/fruit_manager.py`: detect_fruit_spawn() for ground pickups, collect_and_evaluate() for full pick-up-and-equip flow
+- Fruit tier list from config/settings.json `fruit_tiers` — index 0 = best; `get_fruit_tier()` returns index, `is_better_fruit()` compares
+- Inventory key is 'B' with 0.8s open delay; equip uses template match first, region-click fallback
 - Raid detection: template matching first (raid_portal, raid_invitation, raid_prompt), then OCR on center-screen prompt region (660, 350, 600x200 @1920x1080)
 - Wave status region: top-center (660, 20, 600x60 @1920x1080); wave cleared = no enemies for 8+ seconds
 
@@ -301,4 +304,21 @@
   - exit_raid() clicks through up to 5 screens of reward/completion UI since raids often show multiple reward dialogs
   - MIN_RAID_LEVEL = 300 is a safety check; below this level the player can't meaningfully contribute to raids
   - `_fight_wave()` is the inner loop; `run_raid()` is the outer loop that detects wave transitions and raid end
+---
+
+## 2026-02-13 - US-021
+- What was implemented: Fruit collection and management — FruitManager class that detects Devil Fruit spawns, picks them up, compares against tier list, and equips higher-tier ones
+- Files changed:
+  - Created `src/core/fruit_manager.py` — FruitManager class with detect_fruit_spawn(), pick_up_fruit(), get_fruit_tier(), is_better_fruit(), equip_fruit(), collect_and_evaluate()
+  - Modified `prd.json` — Set US-021 passes to true
+- **Learnings for future iterations:**
+  - Fruit tier list is loaded from config/settings.json `fruit_tiers` array — index 0 is best, last is worst
+  - Fruit spawn detection uses template matching with graceful FileNotFoundError degradation (same pattern as boss/NPC markers)
+  - `collect_and_evaluate()` is the main entry point — it chains detect→pickup→read→compare→equip
+  - Fruit name matching from OCR text does case-insensitive substring matching against the tier list for robustness
+  - Inventory key in Blox Fruits is 'B'; needs ~0.8s wait for open animation (same timing pattern as stats menu)
+  - `equip_fruit()` tries template matching for fruit icon first, falls back to clicking equip button region
+  - Verification after equip uses PlayerState.update() to re-read the equipped fruit from the HUD
+  - `is_better_fruit()` returns True when no fruit is currently equipped (any fruit > none)
+  - `_match_fruit_name()` returns the canonical tier list name when matched, preserving consistent casing for comparison
 ---
