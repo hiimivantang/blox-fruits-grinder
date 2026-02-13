@@ -10,6 +10,7 @@ from src.core.player_state import PlayerState
 from src.core.stat_allocator import StatAllocator
 from src.core.state_machine import BotState, BotStateMachine, StateHandler
 from src.navigation.navigator import Navigator
+from src.navigation.sea_transition import SeaTransition
 from src.quests.quest_db import Quest, QuestDB
 from src.quests.quest_manager import QuestManager
 from src.quests.route_planner import RoutePlanner
@@ -42,6 +43,14 @@ class _IdleHandler(StateHandler):
 
         # Refresh player state
         g.player_state.update()
+
+        # Check if a sea transition is needed
+        if g.sea_transition.should_transition(g.player_state.level, g.player_state.sea):
+            logger.info(
+                "Sea transition needed: level %d in %s Sea",
+                g.player_state.level, g.player_state.sea,
+            )
+            return BotState.SEA_TRANSITION
 
         # Check if we already have an active quest
         if g.quest_manager.active_quest is not None:
@@ -271,6 +280,31 @@ class _StatAllocateHandler(StateHandler):
         pass
 
 
+class _SeaTransitionHandler(StateHandler):
+    """SEA_TRANSITION state: transition between seas when level threshold is reached."""
+
+    def __init__(self, grinder: "Grinder") -> None:
+        self._grinder = grinder
+
+    def enter(self) -> None:
+        logger.info("Entering SEA_TRANSITION state")
+
+    def update(self) -> Optional[BotState]:
+        g = self._grinder
+        current_sea = g.player_state.sea
+        success = g.sea_transition.transition(current_sea)
+        if success:
+            # Refresh player state to pick up new sea/location
+            g.player_state.update()
+            logger.info("Sea transition complete — now in %s Sea", g.player_state.sea)
+        else:
+            logger.warning("Sea transition failed — returning to IDLE to retry")
+        return BotState.IDLE
+
+    def exit(self) -> None:
+        pass
+
+
 class Grinder:
     """Orchestrates the full grinding loop: pick quest, travel, fight, turn in, repeat.
 
@@ -290,6 +324,7 @@ class Grinder:
         quest_db: Optional[QuestDB] = None,
         route_planner: Optional[RoutePlanner] = None,
         stat_allocator: Optional[StatAllocator] = None,
+        sea_transition: Optional[SeaTransition] = None,
     ) -> None:
         """Initialize the grinder with all required subsystems.
 
@@ -328,6 +363,13 @@ class Grinder:
             player_state=self.player_state,
             input_controller=self._input,
             screen_capture=self._screen,
+        )
+        self.sea_transition = sea_transition or SeaTransition(
+            player_state=self.player_state,
+            navigator=self.navigator,
+            input_controller=self._input,
+            screen_capture=self._screen,
+            template_matcher=self._matcher,
         )
 
         # State machine
@@ -431,6 +473,7 @@ class Grinder:
         self._state_machine.register_handler(BotState.QUEST_TURNIN, _QuestTurnInHandler(self))
         self._state_machine.register_handler(BotState.STAT_ALLOCATE, _StatAllocateHandler(self))
         self._state_machine.register_handler(BotState.DEAD, _DeadHandler(self))
+        self._state_machine.register_handler(BotState.SEA_TRANSITION, _SeaTransitionHandler(self))
 
     def _log_iteration_stats(self) -> None:
         """Log XP gained, quests completed, and kills for this loop iteration."""

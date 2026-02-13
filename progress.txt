@@ -50,6 +50,9 @@
 - Inventory key is 'B' with 0.8s open delay; equip uses template match first, region-click fallback
 - Raid detection: template matching first (raid_portal, raid_invitation, raid_prompt), then OCR on center-screen prompt region (660, 350, 600x200 @1920x1080)
 - Wave status region: top-center (660, 20, 600x60 @1920x1080); wave cleared = no enemies for 8+ seconds
+- Module-level dict constants with mixed value types need explicit `dict[str, object]` annotations for mypy invariance
+- Sea transition thresholds: First→Second at level 700, Second→Third at level 1500
+- SeaTransition in `src/navigation/sea_transition.py`: `should_transition(level, sea)` to check, `transition(current_sea)` to execute
 
 ---
 
@@ -321,4 +324,19 @@
   - Verification after equip uses PlayerState.update() to re-read the equipped fruit from the HUD
   - `is_better_fruit()` returns True when no fruit is currently equipped (any fruit > none)
   - `_match_fruit_name()` returns the canonical tier list name when matched, preserving consistent casing for comparison
+---
+
+## 2026-02-13 - US-022
+- What was implemented: Sea transitions — automatic transition between First, Second, and Third Sea at correct levels
+- Files changed:
+  - Created `src/navigation/sea_transition.py` — SeaTransition class with should_transition(), get_target_sea(), transition(), NPC navigation, dialogue handling, loading/cutscene waiting, and verification
+  - Modified `src/core/grinder.py` — Added _SeaTransitionHandler for BotState.SEA_TRANSITION, imported and instantiated SeaTransition, added sea transition check in _IdleHandler.update() before quest selection
+  - Modified `prd.json` — Set US-022 passes to true
+- **Learnings for future iterations:**
+  - Sea transition check goes in _IdleHandler.update() before quest selection — ensures the bot transitions before picking a quest in the wrong sea
+  - Module-level dict constants with mixed value types (str keys, str/tuple values) need explicit `dict[str, object]` type annotations to satisfy mypy's invariance rules
+  - Transition NPC screen positions default to screen center (960, 540) since exact positions vary; template matching refines the actual location
+  - Cutscene handling after sea transition: check for skip button templates, try Escape key, and verify HUD returns (PlayerState.update() can read level)
+  - _SeaTransitionHandler always returns IDLE after completion — lets the grinder re-evaluate the new sea and pick appropriate quests
+  - Transition verification uses dual approach: check PlayerState.sea directly, then fall back to level-based inference
 ---
