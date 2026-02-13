@@ -35,6 +35,8 @@
 - Death detection: template matching first (death_screen, respawn_button, respawn_prompt), HP=0 fallback
 - Death templates use FileNotFoundError catching for graceful degradation (same pattern as NPC markers in Navigator)
 - `combat_rotation()` fires one ability per cycle then basic attacks — prevents animation lock from chaining abilities
+- Grinder state handlers are private `_*Handler` classes in `src/core/grinder.py`; each holds a ref to the Grinder for subsystem access
+- Grinder.tick_once() for GUI-driven loops; Grinder.start() for headless blocking loop
 - Aggro check uses `find_all_enemies()` which counts all visible enemy health bars; threshold is 4 nearby enemies
 
 ---
@@ -229,4 +231,19 @@
   - `find_all_enemies()` is separate from `find_enemy()` to avoid breaking the existing API; it returns all candidates instead of just the closest
   - HP check and aggro check are throttled to every 3 seconds in the combat loop to avoid excessive PlayerState.update() calls (each update does OCR which is slow)
   - Healing uses hotbar keys 1-3 as food slots, then falls back to retreat for natural HP regen
+---
+
+## 2026-02-13 - US-017
+- What was implemented: Core grinding loop — Grinder class that orchestrates the full quest→travel→accept→combat→turn-in→repeat cycle
+- Files changed:
+  - Created `src/core/grinder.py` — Grinder class with state handlers for IDLE, TRAVELING, QUEST_ACCEPT, COMBAT, QUEST_TURNIN, DEAD; session tracking (quests completed, kills, levels gained); start()/stop()/tick_once() API
+  - Modified `prd.json` — Set US-017 passes to true
+- **Learnings for future iterations:**
+  - Each state is a private `_*Handler(StateHandler)` class with a reference to the Grinder — keeps handler logic isolated while sharing subsystem access
+  - Grinder creates all subsystems internally if not injected — enables both prod usage (zero-arg constructor) and testing (inject mocks)
+  - `tick_once()` is provided for GUI-driven loops that manage their own timing; `start()` runs a blocking loop for headless mode
+  - _CombatHandler does per-tick enemy find+attack instead of calling CombatSystem.combat_loop() — this keeps the state machine responsive to death/quest-complete transitions
+  - `_selected_quest` is stored on the Grinder (not on handlers) so it survives state transitions (e.g., IDLE → TRAVELING → QUEST_ACCEPT)
+  - Quest turn-in triggers stat allocation check via unspent_points; STAT_ALLOCATE handler is not yet implemented (US-018)
+  - Session stats (quests, kills, elapsed time) are tracked on the Grinder for GUI dashboard consumption
 ---
