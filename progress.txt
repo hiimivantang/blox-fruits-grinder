@@ -36,6 +36,7 @@
 - Death templates use FileNotFoundError catching for graceful degradation (same pattern as NPC markers in Navigator)
 - `combat_rotation()` fires one ability per cycle then basic attacks — prevents animation lock from chaining abilities
 - Grinder state handlers are private `_*Handler` classes in `src/core/grinder.py`; each holds a ref to the Grinder for subsystem access
+- StatAllocator uses largest-remainder method for integer point distribution; loads ratios from config/settings.json `stat_ratios`
 - Grinder.tick_once() for GUI-driven loops; Grinder.start() for headless blocking loop
 - Aggro check uses `find_all_enemies()` which counts all visible enemy health bars; threshold is 4 nearby enemies
 
@@ -246,4 +247,18 @@
   - `_selected_quest` is stored on the Grinder (not on handlers) so it survives state transitions (e.g., IDLE → TRAVELING → QUEST_ACCEPT)
   - Quest turn-in triggers stat allocation check via unspent_points; STAT_ALLOCATE handler is not yet implemented (US-018)
   - Session stats (quests, kills, elapsed time) are tracked on the Grinder for GUI dashboard consumption
+---
+
+## 2026-02-13 - US-018
+- What was implemented: Stat point allocation — StatAllocator class that opens the stats menu, distributes unspent points per configured ratios, clicks + buttons, and verifies allocation
+- Files changed:
+  - Created `src/core/stat_allocator.py` — StatAllocator class with allocate(), _calculate_allocation() (largest-remainder method), _click_plus_button(), config loading from settings.json
+  - Modified `src/core/grinder.py` — Added _StatAllocateHandler, imported and instantiated StatAllocator, registered handler for BotState.STAT_ALLOCATE
+  - Modified `prd.json` — Set US-018 passes to true
+- **Learnings for future iterations:**
+  - StatAllocator directly calls PlayerState._update_stat_values() and _update_unspent_points() while the menu is already open, avoiding the double open/close of update_stats()
+  - The "+" button positions (STAT_PLUS_BUTTONS) are at 1920x1080 base resolution, right of each stat value row — auto-scaled like all other UI coordinates
+  - Largest-remainder method for distributing integer points avoids rounding drift (e.g., 10 points at 40/30/30 = 4/3/3, not 3/3/3)
+  - Verification re-reads stats via update_stats() (which opens/closes the menu again) to confirm points were actually spent
+  - The _StatAllocateHandler always transitions to IDLE after allocation, allowing the grinder to pick the next quest
 ---

@@ -7,6 +7,7 @@ from typing import Optional
 from src.automation.input_controller import InputController
 from src.combat.combat_system import CombatSystem
 from src.core.player_state import PlayerState
+from src.core.stat_allocator import StatAllocator
 from src.core.state_machine import BotState, BotStateMachine, StateHandler
 from src.navigation.navigator import Navigator
 from src.quests.quest_db import Quest, QuestDB
@@ -252,6 +253,24 @@ class _DeadHandler(StateHandler):
         pass
 
 
+class _StatAllocateHandler(StateHandler):
+    """STAT_ALLOCATE state: allocate unspent stat points using configured ratios."""
+
+    def __init__(self, grinder: "Grinder") -> None:
+        self._grinder = grinder
+
+    def enter(self) -> None:
+        logger.info("Entering STAT_ALLOCATE state")
+
+    def update(self) -> Optional[BotState]:
+        g = self._grinder
+        g.stat_allocator.allocate()
+        return BotState.IDLE
+
+    def exit(self) -> None:
+        pass
+
+
 class Grinder:
     """Orchestrates the full grinding loop: pick quest, travel, fight, turn in, repeat.
 
@@ -270,6 +289,7 @@ class Grinder:
         combat_system: Optional[CombatSystem] = None,
         quest_db: Optional[QuestDB] = None,
         route_planner: Optional[RoutePlanner] = None,
+        stat_allocator: Optional[StatAllocator] = None,
     ) -> None:
         """Initialize the grinder with all required subsystems.
 
@@ -303,6 +323,11 @@ class Grinder:
             screen_capture=self._screen,
             template_matcher=self._matcher,
             player_state=self.player_state,
+        )
+        self.stat_allocator = stat_allocator or StatAllocator(
+            player_state=self.player_state,
+            input_controller=self._input,
+            screen_capture=self._screen,
         )
 
         # State machine
@@ -404,6 +429,7 @@ class Grinder:
         self._state_machine.register_handler(BotState.QUEST_ACCEPT, _QuestAcceptHandler(self))
         self._state_machine.register_handler(BotState.COMBAT, _CombatHandler(self))
         self._state_machine.register_handler(BotState.QUEST_TURNIN, _QuestTurnInHandler(self))
+        self._state_machine.register_handler(BotState.STAT_ALLOCATE, _StatAllocateHandler(self))
         self._state_machine.register_handler(BotState.DEAD, _DeadHandler(self))
 
     def _log_iteration_stats(self) -> None:
