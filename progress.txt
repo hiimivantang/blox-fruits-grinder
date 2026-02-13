@@ -22,3 +22,14 @@
   - easyocr pulls in torch as a dependency (large install ~2GB)
   - On macOS, pyautogui requires accessibility permissions to control mouse/keyboard
 ---
+
+## 2026-02-13 - US-002
+- What was implemented: Screen capture module using mss
+- Files changed:
+  - Created `src/vision/screen_capture.py` — ScreenCapture class with capture_full() and capture_region(x,y,w,h)
+  - Created `scripts/test_screen_capture.py` — test script that captures full screen and a region, benchmarks FPS
+- **Learnings for future iterations:**
+  - mss returns BGRA format; drop the alpha channel ([:, :, :3]) to get BGR for OpenCV
+  - mss monitor index 1 = primary monitor, index 0 = "all monitors" virtual screen
+  - mss.grab() accepts a dict with left/top/width/height keys for region capture
+---
