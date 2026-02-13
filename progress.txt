@@ -18,6 +18,9 @@
 - `QuestDB.get_best_quest(level, sea)` returns highest-level non-boss quest the player qualifies for
 - Leveling routes live in `config/leveling_routes.json` (83 entries); loaded by `RoutePlanner` from `src/quests/route_planner.py`
 - `RoutePlanner.get_current_route(level)` returns the RouteEntry for the player's level bracket (quest_id, island, sea, notes)
+- BotStateMachine in `src/core/state_machine.py`: register StateHandler subclasses via `register_handler(BotState, handler)`, call `start()` then `tick()` in loop
+- BotState enum has 9 states: IDLE, TRAVELING, QUEST_ACCEPT, COMBAT, QUEST_TURNIN, STAT_ALLOCATE, DEAD, DISCONNECTED, SEA_TRANSITION
+- StateHandler.update() returns Optional[BotState] — None = stay, BotState = transition; use force_transition() for external interrupts
 
 ---
 
@@ -141,4 +144,17 @@
   - The routes file includes human-readable notes per entry to make manual editing easier
   - Boss quests (is_boss=true) are excluded from routes — they're handled separately by the boss farming system
   - Project root detection pattern (`os.path.dirname` x3 from `__file__`) is consistent across QuestDB and RoutePlanner
+---
+
+## 2026-02-13 - US-010
+- What was implemented: Bot finite state machine core for orchestrating behavior
+- Files changed:
+  - Created `src/core/state_machine.py` — BotState enum (9 states), StateHandler ABC, DefaultStateHandler, BotStateMachine class with register_handler(), start(), tick(), force_transition(), transition logging
+- **Learnings for future iterations:**
+  - StateHandler.update() returns Optional[BotState] — None means "stay in current state", returning a BotState triggers transition
+  - DefaultStateHandler is auto-created for unregistered states so the machine doesn't crash; it logs a warning
+  - force_transition() is for external events (death, disconnect) that override normal flow
+  - transition_log stores dicts with timestamp/from/to — useful for debugging and GUI display
+  - on_transition callback lets external systems (GUI, logging) react to state changes without coupling
+  - Future state handlers (Grinder, Navigator, etc.) should implement StateHandler and be registered with register_handler()
 ---
