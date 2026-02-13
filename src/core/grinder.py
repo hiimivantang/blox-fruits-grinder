@@ -7,6 +7,7 @@ from typing import Optional
 from src.automation.input_controller import InputController
 from src.combat.combat_system import CombatSystem
 from src.core.player_state import PlayerState
+from src.core.reconnect import Reconnector
 from src.core.stat_allocator import StatAllocator
 from src.core.state_machine import BotState, BotStateMachine, StateHandler
 from src.navigation.navigator import Navigator
@@ -40,6 +41,10 @@ class _IdleHandler(StateHandler):
 
     def update(self) -> Optional[BotState]:
         g = self._grinder
+
+        # Check for disconnect
+        if g.reconnector.is_disconnected():
+            return BotState.DISCONNECTED
 
         # Refresh player state
         g.player_state.update()
@@ -159,6 +164,10 @@ class _CombatHandler(StateHandler):
 
     def update(self) -> Optional[BotState]:
         g = self._grinder
+
+        # Check for disconnect
+        if not g.reconnector.is_roblox_running():
+            return BotState.DISCONNECTED
 
         # Check for death
         if g.combat_system.is_dead():
@@ -305,6 +314,29 @@ class _SeaTransitionHandler(StateHandler):
         pass
 
 
+class _DisconnectedHandler(StateHandler):
+    """DISCONNECTED state: detect and recover from disconnects."""
+
+    def __init__(self, grinder: "Grinder") -> None:
+        self._grinder = grinder
+
+    def enter(self) -> None:
+        logger.warning("Entering DISCONNECTED state — attempting reconnect")
+
+    def update(self) -> Optional[BotState]:
+        g = self._grinder
+        if g.reconnector.reconnect():
+            logger.info("Reconnected — refreshing player state and resuming")
+            g.player_state.update()
+            return BotState.IDLE
+        # Retry next tick
+        time.sleep(5.0)
+        return None
+
+    def exit(self) -> None:
+        pass
+
+
 class Grinder:
     """Orchestrates the full grinding loop: pick quest, travel, fight, turn in, repeat.
 
@@ -325,6 +357,7 @@ class Grinder:
         route_planner: Optional[RoutePlanner] = None,
         stat_allocator: Optional[StatAllocator] = None,
         sea_transition: Optional[SeaTransition] = None,
+        reconnector: Optional[Reconnector] = None,
     ) -> None:
         """Initialize the grinder with all required subsystems.
 
@@ -370,6 +403,12 @@ class Grinder:
             input_controller=self._input,
             screen_capture=self._screen,
             template_matcher=self._matcher,
+        )
+        self.reconnector = reconnector or Reconnector(
+            screen_capture=self._screen,
+            input_controller=self._input,
+            template_matcher=self._matcher,
+            player_state=self.player_state,
         )
 
         # State machine
@@ -473,6 +512,7 @@ class Grinder:
         self._state_machine.register_handler(BotState.QUEST_TURNIN, _QuestTurnInHandler(self))
         self._state_machine.register_handler(BotState.STAT_ALLOCATE, _StatAllocateHandler(self))
         self._state_machine.register_handler(BotState.DEAD, _DeadHandler(self))
+        self._state_machine.register_handler(BotState.DISCONNECTED, _DisconnectedHandler(self))
         self._state_machine.register_handler(BotState.SEA_TRANSITION, _SeaTransitionHandler(self))
 
     def _log_iteration_stats(self) -> None:

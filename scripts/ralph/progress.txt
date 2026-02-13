@@ -55,3 +55,22 @@ Started: Thu Feb 12 20:21:10 +08 2026
   - `is_enemy_dead` checks a small ROI around the last known health bar position for remaining red pixels
   - `combat_loop` supports `stop_check` callable for external abort and `progress_callback` for kill tracking
 ---
+
+## 2026-02-13 - US-024
+- What was implemented
+  - Created `src/core/reconnect.py` with Reconnector class
+  - `is_disconnected()` — three-layer detection: template matching, OCR text keywords, process check
+  - `is_roblox_running()` — lightweight `pgrep` process check for macOS
+  - `reconnect()` — tries button click, Roblox relaunch, and verification
+  - `_relaunch_roblox()` / `_rejoin_blox_fruits()` — handles full crash recovery on macOS
+  - Added `_DisconnectedHandler` to Grinder, disconnect checks in IDLE and COMBAT states
+- Files changed
+  - `src/core/reconnect.py` (new)
+  - `src/core/grinder.py` (modified — added _DisconnectedHandler, Reconnector integration)
+  - `prd.json` (US-024 passes: true)
+- **Learnings for future iterations:**
+  - IDLE does full `is_disconnected()` (template + OCR); COMBAT does only `is_roblox_running()` (process check) to keep tick lightweight
+  - OCR lazy-imported inside method to avoid circular imports and slow EasyOCR load
+  - Reconnect verification: `PlayerState.level > 0` after 5 retries with 3s waits
+  - macOS Roblox relaunch: `open -a Roblox`; process check: `pgrep -f RobloxPlayer`
+---

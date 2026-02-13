@@ -55,6 +55,10 @@
 - SeaTransition in `src/navigation/sea_transition.py`: `should_transition(level, sea)` to check, `transition(current_sea)` to execute
 - AntiAFK in `src/core/anti_afk.py`: daemon background thread; call `start()` to begin, `stop()` to end; uses _running bool flag for thread control
 - Popup templates: popup_premium, popup_gamepass, popup_gift, popup_chat_message, popup_close_button, popup_x_button — all use FileNotFoundError graceful degradation
+- Reconnector in `src/core/reconnect.py`: `is_disconnected()` for detection, `reconnect()` for recovery; checks templates first, OCR fallback, then process check
+- Disconnect detection templates: disconnect_screen, connection_lost, error_code, kicked_screen; reconnect templates: reconnect_button, rejoin_button, retry_button
+- `is_roblox_running()` uses `pgrep -f RobloxPlayer` on macOS; relaunch via `open -a Roblox`
+- BotState.DISCONNECTED handler registered in Grinder; IDLE checks `is_disconnected()`, COMBAT checks `is_roblox_running()` (lightweight)
 
 ---
 
@@ -357,4 +361,21 @@
   - After dismissing a popup, re-captures screen to handle stacked popups (Roblox sometimes shows multiple prompts)
   - Anti-AFK inputs alternate between camera wiggle (mouse drag) and jump (space key) to vary the pattern
   - Thread safety: the _running flag is a simple bool; Python's GIL makes this safe for the start/stop pattern used here
+---
+
+## 2026-02-13 - US-024
+- What was implemented: Disconnect detection and auto-reconnect — Reconnector class that detects disconnects, clicks reconnect buttons, relaunches Roblox on crash, and verifies reconnection
+- Files changed:
+  - Created `src/core/reconnect.py` — Reconnector class with is_disconnected(), is_roblox_running(), reconnect(), _try_click_reconnect(), _relaunch_roblox(), _rejoin_blox_fruits(), _verify_reconnected()
+  - Modified `src/core/grinder.py` — Added _DisconnectedHandler for BotState.DISCONNECTED, imported and instantiated Reconnector, added disconnect checks in _IdleHandler (full is_disconnected) and _CombatHandler (lightweight is_roblox_running)
+  - Modified `prd.json` — Set US-024 passes to true
+- **Learnings for future iterations:**
+  - Disconnect detection uses a three-layer approach: template matching for disconnect screens, OCR fallback for text keywords, and process check for crashes
+  - OCR import inside method (`from src.vision.ocr_reader import OCRReader`) avoids circular import issues and lazy-loads the heavy EasyOCR dependency only when needed
+  - `is_roblox_running()` uses `pgrep -f RobloxPlayer` on macOS — lightweight process check suitable for frequent polling during combat
+  - IDLE state does full `is_disconnected()` (template + OCR) since it runs less frequently; COMBAT does only `is_roblox_running()` (process check) to avoid OCR overhead on every tick
+  - Reconnect verification reads PlayerState: if `level > 0`, we're in-game — simple and robust
+  - Roblox relaunch on macOS uses `open -a Roblox` which handles the app bundle path automatically
+  - The _DisconnectedHandler always transitions to IDLE after successful reconnect — lets the grinder re-evaluate state fresh
+  - `_rejoin_blox_fruits()` looks for templates like "rejoin_last_server", "blox_fruits_icon", "play_button" — these need to be created as template images
 ---
